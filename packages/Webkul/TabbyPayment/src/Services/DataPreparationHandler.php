@@ -7,7 +7,6 @@ use Webkul\Checkout\Facades\Cart;
 use Webkul\Sales\Repositories\OrderRepository;
 use Webkul\Product\Repositories\ProductRepository;
 use Webkul\Customer\Repositories\CustomerRepository;
-use Webkul\PaymentCompatible\Repositories\CustomerLoyaltyPointRepository;
 
 class DataPreparationHandler {
 
@@ -15,7 +14,6 @@ class DataPreparationHandler {
         protected CustomerRepository $customerRepository,
         protected OrderRepository $orderRepository,
         protected ProductRepository $productRepository,
-        protected CustomerLoyaltyPointRepository $customerLoyaltyPointRepository,
     ) {}
 
     /**
@@ -97,7 +95,7 @@ class DataPreparationHandler {
 
         return [
             'registered_since'  => Carbon::parse($customer->created_at)->isoFormat('YYYY-MM-DDTHH:mm:ss[Z]'),
-            'loyalty_level'     => $this->customerLoyaltyPointRepository->where('customer_id', $cart->customer_id)->first()->points ?? 0,
+            'loyalty_level'     => 0,
             'is_email_verified' => (boolean) $customer->is_verified,
         ];
     }

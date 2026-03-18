@@ -23,7 +23,7 @@ Admin can follow the following steps to enable Tabby Payment Gateway for the web
 
 ### 2. Requirements:
 
-* **Bagisto**: v2.0.0
+* **Bagisto**: v2.4.0-beta4
 
 ### 3. Manual Installation:
 
