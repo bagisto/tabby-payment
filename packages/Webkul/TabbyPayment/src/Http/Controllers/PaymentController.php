@@ -34,8 +34,7 @@ class PaymentController extends Controller
         protected OrderRepository $orderRepository,
         protected CartRepository $cartRepository,
         protected InvoiceRepository $invoiceRepository,
-    ) {
-    }
+    ) {}
 
     /**
      * Send to payment hosted page
@@ -161,7 +160,7 @@ class PaymentController extends Controller
 
             return $invoiceData;
         } catch (\Exception $e) {
-            \Log::error('prepareInvoiceData captured log: ' . $e->getMessage());
+            \Log::error('prepareInvoiceData captured log: '.$e->getMessage());
         }
     }
 }

@@ -2,7 +2,6 @@
 
 namespace Webkul\TabbyPayment\Providers;
 
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Webkul\TabbyPayment\Console\Commands\Install;
@@ -17,24 +16,22 @@ class TabbyPaymentServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
-        $this->loadRoutesFrom(__DIR__ . '/../Routes/web.php');
+        $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
 
-        $this->loadViewsFrom(__DIR__ . '/../Resources/views', 'tabbypayment');
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'tabbypayment');
 
-        $this->loadTranslationsFrom(__DIR__ . '/../Resources/lang', 'tabbypayment');
+        $this->loadTranslationsFrom(__DIR__.'/../Resources/lang', 'tabbypayment');
 
         $this->publishes([
-            __DIR__ . '/../Resources/views/shop/default/checkout/onepage/summary.blade.php' => 
-            public_path('../resources/themes/essenzi/views/checkout/onepage/summary.blade.php'),
+            __DIR__.'/../Resources/views/shop/default/checkout/onepage/summary.blade.php' => public_path('../resources/themes/essenzi/views/checkout/onepage/summary.blade.php'),
 
         ]);
 
         $this->publishes([
-            __DIR__ . '/../Resources/views/admin/sales/orders/view.blade.php' => resource_path('views/vendor/admin/sales/orders/view.blade.php'),
+            __DIR__.'/../Resources/views/admin/sales/orders/view.blade.php' => resource_path('views/vendor/admin/sales/orders/view.blade.php'),
         ], 'tabbypayment');
-
 
         $this->app->register(ModuleServiceProvider::class);
 
@@ -52,7 +49,7 @@ class TabbyPaymentServiceProvider extends ServiceProvider
             });
 
             $this->mergeConfigFrom(
-                dirname(__DIR__) . '/Config/admin-menu.php', 'menu.admin'
+                dirname(__DIR__).'/Config/admin-menu.php', 'menu.admin'
             );
         }
     }
@@ -65,15 +62,14 @@ class TabbyPaymentServiceProvider extends ServiceProvider
     public function register()
     {
         $this->mergeConfigFrom(
-            dirname(__DIR__) . '/Config/paymentmethods.php',
+            dirname(__DIR__).'/Config/paymentmethods.php',
             'payment_methods'
         );
 
         $this->mergeConfigFrom(
-            dirname(__DIR__) . '/Config/system.php',
+            dirname(__DIR__).'/Config/system.php',
             'core'
         );
-
 
         $this->registerCommands();
     }

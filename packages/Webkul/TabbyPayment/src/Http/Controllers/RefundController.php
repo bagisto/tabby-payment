@@ -17,8 +17,7 @@ class RefundController extends Controller
         protected Tabby $tabbyHelper,
         protected OrderRepository $orderRepository,
         protected RefundRepository $refundRepository,
-    ) {
-    }
+    ) {}
 
     /**
      * Refund
@@ -54,10 +53,10 @@ class RefundController extends Controller
 
         $refundData = [
             'refund' => [
-                'items'             => [],
-                'shipping'          => $order->base_shipping_amount,
+                'items' => [],
+                'shipping' => $order->base_shipping_amount,
                 'adjustment_refund' => 0,
-                'adjustment_fee'    => 0,
+                'adjustment_fee' => 0,
             ],
         ];
 

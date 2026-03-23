@@ -1,15 +1,15 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Webkul\TabbyPayment\Http\Controllers\RefundController;
-use Webkul\TabbyPayment\Http\Controllers\PaymentController;
 use Webkul\TabbyPayment\Http\Controllers\Admin\WebhookController;
+use Webkul\TabbyPayment\Http\Controllers\PaymentController;
 use Webkul\TabbyPayment\Http\Controllers\PaymentNotificationController;
+use Webkul\TabbyPayment\Http\Controllers\RefundController;
 
 Route::group(['middleware' => ['web', 'currency', 'theme', 'locale']], function () {
     Route::controller(PaymentController::class)->prefix('tabbypayment')->group(function () {
         Route::get('redirect', 'redirect')->name('shop.tabbypayment.redirect');
-    
+
         Route::get('success', 'success')->name('shop.tabbypayment.success');
 
         Route::get('failure', 'failure')->name('shop.tabbypayment.failure');
@@ -19,7 +19,7 @@ Route::group(['middleware' => ['web', 'currency', 'theme', 'locale']], function 
 
     Route::post('sales/tabbypayment/refunds/create/{order_id}', [RefundController::class, 'store'])
         ->name('tabbypament.admin.sales.refunds.store');
-    
+
 });
 
 Route::controller(PaymentNotificationController::class)->prefix('tabbypayment')->group(function () {
@@ -27,7 +27,6 @@ Route::controller(PaymentNotificationController::class)->prefix('tabbypayment')-
 
     Route::post('production-notification', 'productionNotification')->name('shop.tabbypayment.notification_production');
 });
-
 
 Route::group(['middleware' => ['web', 'admin'], 'prefix' => config('app.admin_url')], function () {
     Route::prefix('tabbypayment')->group(function () {
@@ -37,4 +36,3 @@ Route::group(['middleware' => ['web', 'admin'], 'prefix' => config('app.admin_ur
         Route::get('webhook/generate', [WebhookController::class, 'generate'])->name('tabbypament.admin.webhook.store');
     });
 });
-

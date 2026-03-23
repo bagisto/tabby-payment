@@ -36,30 +36,30 @@ class WebhookRegistration extends Command
     {
         $webhooks = [
             [
-                'code'       => 'sandbox_notification',
-                'url'        => (env('APP_ENV')=='local') ? 'https://essenzi.com/tabbypayment/sandbox-notification' : route('shop.tabbypayment.notification_sandbox'),
-                'is_test'    => 1,
+                'code' => 'sandbox_notification',
+                'url' => (env('APP_ENV') == 'local') ? 'https://essenzi.com/tabbypayment/sandbox-notification' : route('shop.tabbypayment.notification_sandbox'),
+                'is_test' => 1,
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ],
             [
-                'code'       => 'production_notification',
-                'url'        => (env('APP_ENV')=='local') ? 'https://essenzi.com/tabbypayment/production-notification' : route('shop.tabbypayment.notification_production'),
-                'is_test'    => 0,
+                'code' => 'production_notification',
+                'url' => (env('APP_ENV') == 'local') ? 'https://essenzi.com/tabbypayment/production-notification' : route('shop.tabbypayment.notification_production'),
+                'is_test' => 0,
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ],
         ];
-       
+
         try {
             $this->removeWebhooks();
-        } catch(\Exception $e) {
-            
+        } catch (\Exception $e) {
+
         }
 
         foreach ($webhooks as $webhook) {
             $response = $this->tabbyHelper->registerWebhook(['url' => $webhook['url'], 'is_test' => (bool) $webhook['is_test']]);
-           
+
             if (! empty($response['id'])) {
                 $webhook['webhook_id'] = $response['id'];
                 $this->tabbyWebhookRepository->create($webhook);
@@ -77,9 +77,9 @@ class WebhookRegistration extends Command
     private function removeWebhooks()
     {
         $webhooks = $this->tabbyWebhookRepository->get();
-        
+
         if ($webhooks->isEmpty()) {
-            return ;
+            return;
         }
 
         foreach ($webhooks as $webhook) {

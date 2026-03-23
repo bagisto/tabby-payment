@@ -23,6 +23,6 @@ class TabbyWebhookRepository extends Repository
      */
     public function model(): string
     {
-        return 'Webkul\TabbyPayment\Contracts\TabbyWebhook';
+        return \Webkul\TabbyPayment\Contracts\TabbyWebhook::class;
     }
 }

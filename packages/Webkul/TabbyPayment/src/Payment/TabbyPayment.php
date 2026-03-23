@@ -12,8 +12,7 @@ class TabbyPayment extends Tabby
     protected $code = 'tabbypayment';
 
     public function __construct(
-    ) {
-    }
+    ) {}
 
     /**
      * Return payment redirect url

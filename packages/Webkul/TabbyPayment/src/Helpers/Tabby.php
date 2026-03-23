@@ -2,11 +2,8 @@
 
 namespace Webkul\TabbyPayment\Helpers;
 
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
-use Webkul\Sales\Repositories\OrderRepository;
 use Webkul\Checkout\Facades\Cart;
-use Webkul\Customer\Repositories\CustomerRepository;
 use Webkul\TabbyPayment\Services\DataPreparationHandler;
 
 class Tabby
@@ -14,8 +11,7 @@ class Tabby
     public function __construct(
         protected Cart $cart,
         protected DataPreparationHandler $dataPreparationHandler,
-    ) {
-    }
+    ) {}
 
     /**
      * Checkout process for tabby gateway
@@ -50,30 +46,30 @@ class Tabby
 
         $postData = [
             'payment' => [
-                'amount'           => number_format((float) $cart->grand_total, 2, '.', ''),
-                'currency'         => core()->getCurrentCurrencyCode(),
-                'description'      => "checkout process to initiate payment of cart $cart->id",
-                'buyer'            => $this->dataPreparationHandler->prepareCartBuyer(),
+                'amount' => number_format((float) $cart->grand_total, 2, '.', ''),
+                'currency' => core()->getCurrentCurrencyCode(),
+                'description' => "checkout process to initiate payment of cart $cart->id",
+                'buyer' => $this->dataPreparationHandler->prepareCartBuyer(),
                 'shipping_address' => $this->dataPreparationHandler->prepareCartShippingAddress(),
-                'buyer_history'    => $this->dataPreparationHandler->prepareBuyerHistory(),
-                'order'            => $this->dataPreparationHandler->prepareCartOrder(),
-                'order_history'    =>  $this->dataPreparationHandler->prepareBuyerOrderHistory(),
+                'buyer_history' => $this->dataPreparationHandler->prepareBuyerHistory(),
+                'order' => $this->dataPreparationHandler->prepareCartOrder(),
+                'order_history' => $this->dataPreparationHandler->prepareBuyerOrderHistory(),
             ],
 
-            'lang'          => core()->getCurrentLocale()->code,
+            'lang' => core()->getCurrentLocale()->code,
             'merchant_code' => $this->getConfigData('merchant_code'),
             'merchant_urls' => [
                 'success' => $merchantSuccess,
-                'cancel'  => $merchantCancel,
+                'cancel' => $merchantCancel,
                 'failure' => $merchantFailure,
             ],
         ];
 
         $public = $this->getPublic();
-     
+
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $public,
-        ])->post($this->getRequestUrl() . 'checkout', $postData);
+            'Authorization' => 'Bearer '.$public,
+        ])->post($this->getRequestUrl().'checkout', $postData);
 
         if ($response->body()) {
             return $response->json();
@@ -93,8 +89,8 @@ class Tabby
         $secret = $this->getSecret();
 
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $secret,
-        ])->get($this->getRequestUrl() . 'payments/' . $paymentId);
+            'Authorization' => 'Bearer '.$secret,
+        ])->get($this->getRequestUrl().'payments/'.$paymentId);
 
         if ($response->body()) {
             return $response->json();
@@ -109,14 +105,14 @@ class Tabby
      * @param  string  $paymentId
      * @return void
      */
-    public function capturePayment($paymentId, $amount, $id=null)
+    public function capturePayment($paymentId, $amount, $id = null)
     {
         $secret = $this->getSecret();
 
-        $postData = ['amount' => $amount , 'reference_id' => $id];
-    
-        $response = Http::withHeaders(['Authorization' => 'Bearer ' . $secret])
-            ->post($this->getRequestUrl() . 'payments/' . $paymentId . '/captures', $postData);
+        $postData = ['amount' => $amount, 'reference_id' => $id];
+
+        $response = Http::withHeaders(['Authorization' => 'Bearer '.$secret])
+            ->post($this->getRequestUrl().'payments/'.$paymentId.'/captures', $postData);
 
     }
 
@@ -128,14 +124,14 @@ class Tabby
     public function registerWebhook($data)
     {
         $secret = $this->getSecret();
-        
+
         $response = Http::withHeaders(
             [
-                'Authorization'      => 'Bearer ' .$secret,
-                'X-Merchant-Code'    => $this->getConfigData('merchant_code'),
+                'Authorization' => 'Bearer '.$secret,
+                'X-Merchant-Code' => $this->getConfigData('merchant_code'),
             ]
         )
-        ->post($this->getWebhookRequestUrl() . 'webhooks', $data);
+            ->post($this->getWebhookRequestUrl().'webhooks', $data);
 
         return $response->json();
     }
@@ -152,11 +148,11 @@ class Tabby
 
         $response = Http::withHeaders(
             [
-                'Authorization'      => 'Bearer ' . $secret,
-                'X-Merchant-Code'    => $this->getConfigData('merchant_code'),
+                'Authorization' => 'Bearer '.$secret,
+                'X-Merchant-Code' => $this->getConfigData('merchant_code'),
             ]
         )
-            ->get($this->getWebhookRequestUrl() . 'webhooks/' . $id);
+            ->get($this->getWebhookRequestUrl().'webhooks/'.$id);
 
         return $response->json();
     }
@@ -173,11 +169,11 @@ class Tabby
 
         $response = Http::withHeaders(
             [
-                'Authorization'      => 'Bearer ' . $secret,
-                'X-Merchant-Code'    => $this->getConfigData('merchant_code'),
+                'Authorization' => 'Bearer '.$secret,
+                'X-Merchant-Code' => $this->getConfigData('merchant_code'),
             ]
         )
-            ->delete($this->getWebhookRequestUrl() . 'webhooks/' . $id);
+            ->delete($this->getWebhookRequestUrl().'webhooks/'.$id);
 
         return $response->json();
     }
@@ -193,11 +189,11 @@ class Tabby
 
         $response = Http::withHeaders(
             [
-                'Authorization'      => 'Bearer ' . $secret,
-                'X-Merchant-Code'    => $this->getConfigData('merchant_code'),
+                'Authorization' => 'Bearer '.$secret,
+                'X-Merchant-Code' => $this->getConfigData('merchant_code'),
             ]
         )
-            ->get($this->getWebhookRequestUrl() . 'webhooks');
+            ->get($this->getWebhookRequestUrl().'webhooks');
 
         return $response->json();
     }
@@ -213,11 +209,11 @@ class Tabby
 
         $response = Http::withHeaders(
             [
-                'Authorization'      => 'Bearer ' . $secret,
-                'X-Merchant-Code'    => $this->getConfigData('merchant_code'),
+                'Authorization' => 'Bearer '.$secret,
+                'X-Merchant-Code' => $this->getConfigData('merchant_code'),
             ]
         )
-            ->put($this->getWebhookRequestUrl() . 'webhooks/' . $id, $data);
+            ->put($this->getWebhookRequestUrl().'webhooks/'.$id, $data);
 
         return $response;
     }
@@ -237,8 +233,8 @@ class Tabby
         ];
 
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $secret,
-        ])->post($this->getRequestUrl() . 'payments/' . $paymentId . '/refunds', $postData);
+            'Authorization' => 'Bearer '.$secret,
+        ])->post($this->getRequestUrl().'payments/'.$paymentId.'/refunds', $postData);
 
         if ($response->body()) {
             return $response->json();
@@ -255,7 +251,7 @@ class Tabby
      */
     public function getConfigData($field)
     {
-        return core()->getConfigData('sales.payment_methods.tabbypayment.' . $field);
+        return core()->getConfigData('sales.payment_methods.tabbypayment.'.$field);
     }
 
     /**
@@ -310,4 +306,3 @@ class Tabby
         return 'https://api.tabby.ai/api/v1/';
     }
 }
-

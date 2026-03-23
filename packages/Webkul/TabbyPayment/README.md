@@ -26,79 +26,31 @@ Admin can follow the following steps to enable Tabby Payment Gateway for the web
 ### 3. Manual Installation:
 
 - Unzip the respective extension zip and then merge "packages" and "storage" folders into project root directory.
-- Goto config/app.php file and add following line under 'providers'
 
-    ```
-    Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider::class,
-    ```
+- Goto bootstrap/providers.php file and add following line under 'providers'
+
+```
+Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider::class,
+```
 
 - Goto composer.json file and add following line under 'psr-4'
 
-    ```
-    "Webkul\\TabbyPayment\\": "packages/Webkul/TabbyPayment/src"
-    ```
-
-- In the config/bagisto-vite.php file, add the following line under the 'viters' section:
-
-    ```php
-        'tabbypayment' => [
-            'hot_file'                 => 'tabbypayment-vite.hot',
-            'build_directory'          => 'themes/tabbypayment/build',
-            'package_assets_directory' => 'src/Resources/assets',
-        ],
-    ```
+```
+"Webkul\\TabbyPayment\\": "packages/Webkul/TabbyPayment/src"
+```
 
 - Run these commands below to complete the setup
 
-    ```
-    composer dump-autoload
-    ```
+```
+composer dump-autoload
+```
 
-    ```
-    php artisan optimize:clear
-    ```
+```
+php artisan bagisto-tabby:install
+```
 
-    ```
-    php artisan migrate
-    ```
-
-    ```
-    php artisan vendor:publish --provider="Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider" --force
-    ```
-
-### Or Using Installer:
-
-- Unzip the respective extension zip and then merge "packages" and "storage" folders into project root directory.
-- Goto `config/app.php` file and add following line under 'providers'
-
-    ```
-    Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider::class
-    ```
-
-- Goto `composer.json` file and add following line under 'psr-4'
-
-    ```
-    "Webkul\\TabbyPayment\\": "packages/Webkul/TabbyPayment/src"
-    ```
-
-- In the `config/bagisto-vite.php` file, add the following line under the 'viters' section:
-
-    ```php
-        'tabbypayment' => [
-            'hot_file'                 => 'tabbypayment-vite.hot',
-            'build_directory'          => 'themes/tabbypayment/build',
-            'package_assets_directory' => 'src/Resources/assets',
-        ],
-    ```
-
-- Run the below command
-
-    ```
-    composer dump-autoload
-    ```
-
-    ```
-    php artisan bagisto-tabby:install
-    ```
+```
+php artisan optimize:clear
+```
 
 > After Installation, you are ready to work with Tabby Payment Method.

@@ -2,6 +2,4 @@
 
 namespace Webkul\TabbyPayment\Contracts;
 
-interface TabbyWebhook
-{
-}
+interface TabbyWebhook {}

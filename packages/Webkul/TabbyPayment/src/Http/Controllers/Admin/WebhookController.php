@@ -2,10 +2,10 @@
 
 namespace Webkul\TabbyPayment\Http\Controllers\Admin;
 
-use Webkul\TabbyPayment\Http\Controllers\Controller;
-use Webkul\TabbyPayment\Helpers\Tabby;
-use Webkul\TabbyPayment\Repositories\TabbyWebhookRepository;
 use Webkul\TabbyPayment\DataGrids\Admin\WebhooksDataGrid;
+use Webkul\TabbyPayment\Helpers\Tabby;
+use Webkul\TabbyPayment\Http\Controllers\Controller;
+use Webkul\TabbyPayment\Repositories\TabbyWebhookRepository;
 
 class WebhookController extends Controller
 {
@@ -17,18 +17,17 @@ class WebhookController extends Controller
     public function __construct(
         protected Tabby $tabbyHelper,
         protected TabbyWebhookRepository $tabbyWebhookRepository,
-    ) {
-    }
+    ) {}
 
     /**
      * List webhooks
      *
      * @return void
      */
-    public function index() 
-    {   
+    public function index()
+    {
         if (request()->ajax()) {
-            return app(WebhooksDataGrid::class)->toJson();
+            return app(WebhooksDataGrid::class);
         }
 
         return view('tabbypayment::admin.webhook.index');
@@ -39,29 +38,29 @@ class WebhookController extends Controller
      *
      * @return void
      */
-    public function generate() 
+    public function generate()
     {
         $webhooks = [
             [
-                'code'       => 'sandbox_notification',
-                'url'        => route('shop.tabbypayment.notification_sandbox'),
-                'is_test'    => 1,
+                'code' => 'sandbox_notification',
+                'url' => route('shop.tabbypayment.notification_sandbox'),
+                'is_test' => 1,
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ],
             [
-                'code'       => 'production_notification',
-                'url'        => route('shop.tabbypayment.notification_production'),
-                'is_test'    => 0,
+                'code' => 'production_notification',
+                'url' => route('shop.tabbypayment.notification_production'),
+                'is_test' => 0,
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ],
         ];
-       
+
         try {
             $this->removeWebhooks();
-        } catch(\Exception $e) {
-            
+        } catch (\Exception $e) {
+
         }
 
         foreach ($webhooks as $webhook) {
@@ -73,12 +72,10 @@ class WebhookController extends Controller
             }
         }
 
-       
         session()->flash('success', trans('tabbypayment::app.admin.webhook.generate-msg'));
-       
+
         return redirect()->back();
     }
-
 
     /**
      * Get webhooks
@@ -88,9 +85,9 @@ class WebhookController extends Controller
     private function removeWebhooks()
     {
         $webhooks = $this->tabbyWebhookRepository->get();
-        
+
         if ($webhooks->isEmpty()) {
-            return ;
+            return;
         }
 
         foreach ($webhooks as $webhook) {

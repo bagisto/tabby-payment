@@ -29,38 +29,39 @@ class Install extends Command
      */
     public function handle()
     {
-        // running `php artisan migrate`
+        // Step 1 : Migrate tables
         $this->warn('Step: Migrating tables into database...');
-        $migrate = $this->call('migrate');
-        $this->info($migrate);
+        $this->call('migrate', [
+            '--path' => 'packages/Webkul/TabbyPayment/src/Database/Migrations',
+        ]);
+        $this->info('Migration completed.');
 
-        // running `php artisan vendor:publish --provider "TabbyPaymentServiceProvider"`
-        $this->warn('Step: Publishing Tabby Provider File...');
-        $result = shell_exec('php artisan vendor:publish --provider=Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider::class');
-        $this->info($result);
+        // Step 2: Publish config/files
+        $this->warn('Step: Publishing Tabby provider files...');
+        $this->call('vendor:publish', [
+            '--provider' => 'Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider',
+        ]);
+        $this->info('Provider published.');
 
-        // running `php artisan vendor:publish views"`
-        $views = shell_exec('php artisan vendor:publish --tag tabbypayment');
-        $this->info($views);
+        // Step 3: Publish views
+        $this->warn('Step: Publishing views...');
+        $this->call('vendor:publish', [
+            '--tag' => 'tabbypayment',
+        ]);
+        $this->info('Views published.');
 
-        // running `php artisan tabby:webhook`
-        $this->warn('Step: Generating webhook for notification...');
-        $webhookConfig = shell_exec('php artisan tabby:webhook');
-        $this->info($webhookConfig);
+        // Step 4: Generate webhook
+        $this->warn('Step: Generating webhook...');
+        $this->call('tabby:webhook');
+        $this->info('Webhook generated.');
 
-        // running `composer dump-autoload`
-        $this->warn('Step: Composer autoload...');
-        $result = shell_exec('composer dump-autoload');
-        $this->info($result);
-
-        // running `php artisan cache:clear`
-        $this->warn('Step: Clearing the cache...');
-        $cacheClear = $this->call('optimize:clear');
-        $this->info($cacheClear);
+        // Step 5: Clear cache
+        $this->warn('Step: Clearing cache...');
+        $this->call('optimize:clear');
+        $this->info('Cache cleared.');
 
         $this->info('-----------------------------');
         $this->info('Congratulations!');
-        $this->info('Success: Bagisto Tabby Payment Gateway Extension has installed successfully.');
-        $this->info('Cheers!');
+        $this->info('Bagisto Tabby Payment installed successfully.');
     }
 }
