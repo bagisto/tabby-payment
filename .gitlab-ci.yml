@@ -25,7 +25,7 @@ stages:
     - timeout 30 bash -c 'until curl -s http://127.0.0.1:8000 > /dev/null; do sleep 1; done'
 
     # ---------------------------------------
-    # DHL Shipping installation
+    # Tabby Payment installation
     # ---------------------------------------
     - cp -r $CI_PROJECT_DIR/packages/Webkul/TabbyPayment packages/Webkul
 
@@ -40,11 +40,8 @@ stages:
     # ---------------------------------------
     # running playwright tests
     # ---------------------------------------
-    - cd packages/Webkul/TabbyPayment
-    - npm install
-    - npm install dotenv --save-dev
-    # Install @playwright/test explicitly
-    - npm install @playwright/test --save-dev
+    - cd packages/Webkul/TabbyPayment/tests/e2e-pw
+    - npm ci
     - npx playwright install
     - npx playwright test --reporter=list --config=playwright.config.ts
 
@@ -52,12 +49,11 @@ stages:
     # Save test results and report
     - mkdir -p "$CI_PROJECT_DIR/playwright-test-results"
     - if [ -d "/var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/test-results" ]; then mv /var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/test-results/* "$CI_PROJECT_DIR/playwright-test-results/"; fi
-    - if [ -d "/var/www/html/bagisto/packages/Webkul/TabbyPayment/playwright-report" ]; then mv /var/www/html/bagisto/packages/Webkul/TabbyPayment/playwright-report "$CI_PROJECT_DIR/playwright-test-results/"; fi
+    - if [ -d "/var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/playwright-report" ]; then mv /var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/playwright-report "$CI_PROJECT_DIR/playwright-test-results/"; fi
     - cd $CI_PROJECT_DIR && zip -r playwright-test-results.zip playwright-test-results
 
   artifacts:
     when: always
     paths:
       - playwright-test-results/**
-      - test-results/**
     expire_in: 1 day
