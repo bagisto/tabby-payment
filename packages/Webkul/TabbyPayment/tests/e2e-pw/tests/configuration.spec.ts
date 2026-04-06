@@ -1,49 +1,38 @@
-import { test, expect } from "../setup.ts";
-import { TabbyPaymentSettings } from "../utils/admin.ts";
+import { test, expect } from "../setup";
+import { configureTabbyPayment } from "../utils/admin";
 import {
+    addProductToCart,
+    createSimpleProduct,
+    placeOrderWithTabbyPayment,
+    proceedToCheckout,
     registerAndLoginCustomer,
     selectCurrency,
-    createSimpleProduct,
-    addProductToCart,
-    proceedToCheckout,
-    placeOrderWithTabbyPayment,
-} from "../utils/customer.ts";
+} from "../utils/customer";
 
-test("tabby payment settings configuration", async ({ adminPage }) => {
-    await TabbyPaymentSettings(adminPage);
+test.describe("Tabby Payment Configuration", () => {
+    test("tabby payment settings configuration", async ({ adminPage }) => {
+        await configureTabbyPayment(adminPage);
 
-    /**
-     * Expect the success message should be visible
-     */
-    await expect(
-        adminPage.getByText("Configuration saved successfully").first(),
-    ).toBeVisible();
-});
+        await expect(
+            adminPage.getByText("Configuration saved successfully").first()
+        ).toBeVisible();
+    });
 
-test("applies Tabby Payment on purchase", async ({ adminPage, shopPage }) => {
-    test.setTimeout(120000);
+    test("applies Tabby Payment on purchase", async ({ adminPage, shopPage }) => {
+        test.setTimeout(120000);
 
-    const product = await createSimpleProduct(adminPage);
+        await configureTabbyPayment(adminPage);
 
-    /**
-     * Wait for product to be indexed/available in storefront
-     */
-    await adminPage.waitForTimeout(2000);
+        const product = await createSimpleProduct(adminPage);
 
-    await registerAndLoginCustomer(shopPage);
+        await adminPage.waitForTimeout(2000);
 
-    // Select AED currency on the storefront immediately after login
-    await selectCurrency(shopPage, "AED");
+        await registerAndLoginCustomer(shopPage);
+        await selectCurrency(shopPage, "AED");
+        await addProductToCart(shopPage, product.name);
+        await proceedToCheckout(shopPage);
+        await placeOrderWithTabbyPayment(shopPage);
 
-    /**
-     * Add product to cart on storefront
-     */
-    await addProductToCart(shopPage, product.name);
-
-    /**
-     * Proceed to checkout
-     */
-    await proceedToCheckout(shopPage);
-
-    await placeOrderWithTabbyPayment(shopPage);
+        await expect(shopPage).toHaveURL(/tabbypayment|checkout/i);
+    });
 });

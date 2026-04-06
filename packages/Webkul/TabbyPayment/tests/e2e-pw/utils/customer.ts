@@ -1,16 +1,17 @@
-import { test, expect } from "../setup";
-import { Page } from "@playwright/test";
-import { fillInTinymce } from "../utils/tinymce";
+import { expect, type Page } from "@playwright/test";
+import { createAddress } from "./Address";
 
 export async function registerAndLoginCustomer(page: Page): Promise<void> {
+    const timestamp = Date.now();
+
     const customer = {
         firstName: "user",
         lastName: "k",
-        email: "user@example.com",
-        password: "user@example.com",
+        email: `user.${timestamp}@example.com`,
+        password: `User@${timestamp}`,
     };
 
-    await page.goto("http://127.0.0.1:8000/customer/register", {
+    await page.goto("customer/register", {
         waitUntil: "domcontentloaded",
     });
 
@@ -43,7 +44,7 @@ export async function registerAndLoginCustomer(page: Page): Promise<void> {
         }
     }
 
-    await page.goto("http://127.0.0.1:8000/customer/login", {
+    await page.goto("customer/login", {
         waitUntil: "domcontentloaded",
     });
 
@@ -67,7 +68,7 @@ export async function selectCurrency(
     page: Page,
     currencyCode: string = "AED",
 ): Promise<void> {
-    await page.goto(`http://127.0.0.1:8000/?currency=${currencyCode}`, {
+    await page.goto(`/?currency=${currencyCode}`, {
         waitUntil: "domcontentloaded",
     });
 
@@ -119,7 +120,7 @@ export async function createSimpleProduct(adminPage) {
     const sku = `product-sku-${Math.floor(Math.random() * 1000)}`;
     const price = 20;
 
-    await adminPage.goto("http://127.0.0.1:8000/admin/catalog/products");
+    await adminPage.goto("admin/catalog/products");
     await adminPage.getByRole("button", { name: /create product/i }).click();
     await adminPage.waitForLoadState("domcontentloaded");
     await adminPage.getByText(/create new product/i).waitFor();
@@ -232,7 +233,7 @@ export async function addProductToCart(
     page: Page,
     productName: string,
 ): Promise<void> {
-    const productUrl = `http://127.0.0.1:8000/${productName}`;
+    const productUrl = `/${productName}`;
     const getVisibleAddToCartButton = () =>
         page
             .getByRole("button", { name: /add to cart/i })
@@ -254,7 +255,7 @@ export async function addProductToCart(
         .catch(() => false);
 
     if (!productPageVisible) {
-        await page.goto("http://127.0.0.1:8000/", {
+        await page.goto("/", {
             waitUntil: "domcontentloaded",
         });
 
@@ -293,7 +294,7 @@ export async function addProductToCart(
 }
 
 export async function proceedToCheckout(checkoutPage: Page): Promise<void> {
-    await checkoutPage.goto("http://127.0.0.1:8000/checkout/cart");
+    await checkoutPage.goto("checkout/cart");
 
     const proceedToCheckoutButton = checkoutPage
         .getByRole("link", { name: /proceed to checkout/i })
@@ -315,7 +316,7 @@ export async function proceedToCheckout(checkoutPage: Page): Promise<void> {
     ]);
 
     await checkoutPage.waitForURL("**/checkout/onepage");
-    await selectSavedAddress(checkoutPage);
+    await createAddress(checkoutPage);
 
     await selectShippingIfVisibleForThisStore(checkoutPage);
     await expect(
@@ -323,7 +324,9 @@ export async function proceedToCheckout(checkoutPage: Page): Promise<void> {
     ).toBeAttached({ timeout: 20000 });
 }
 
-export async function selectShippingIfVisibleForThisStore(page: Page): Promise<void> {
+export async function selectShippingIfVisibleForThisStore(
+    page: Page,
+): Promise<void> {
     const shippingOptions = page.locator('input[name="shipping_method"]');
     const shippingOptionCount = await shippingOptions.count();
 
@@ -375,9 +378,7 @@ export async function placeOrderWithTabbyPayment(page: Page): Promise<void> {
         .filter({ hasText: /tabby/i })
         .first();
 
-    const tabbyPaymentImage = page
-        .locator('label[for="tabbypayment"]')
-        .first();
+    const tabbyPaymentImage = page.locator('label[for="tabbypayment"]').first();
 
     if (await tabbyPaymentOption.count()) {
         await tabbyPaymentOption.check({ force: true });

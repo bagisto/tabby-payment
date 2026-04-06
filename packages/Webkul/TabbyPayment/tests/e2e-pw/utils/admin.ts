@@ -1,4 +1,21 @@
-export async function TabbyPaymentSettings(adminPage) {
+import type { Page } from "@playwright/test";
+
+export async function loginAsAdmin(page: Page) {
+    const adminCredentials = {
+        email: "admin@example.com",
+        password: "admin123",
+    };
+
+    await page.goto("admin/login");
+    await page.fill('input[name="email"]', adminCredentials.email);
+    await page.fill('input[name="password"]', adminCredentials.password);
+    await page.press('input[name="password"]', "Enter");
+    await page.waitForURL("**/admin/dashboard");
+
+    return adminCredentials;
+}
+
+export async function configureTabbyPayment(adminPage: Page) {
     const tabbyConfig = {
         title: "Pay in 4, No interest, No fees",
         description: "Tabby Payment Gateway",
@@ -7,39 +24,25 @@ export async function TabbyPaymentSettings(adminPage) {
         testSecretKey: "asFDYHGSDFHJERTSY",
     };
 
-    /**
-     * Go to configuration page
-     */
-    await adminPage.goto(
-        "http://127.0.0.1:8000/admin/configuration/sales/payment_methods",
-    );
+    await adminPage.goto("admin/configuration/sales/payment_methods");
 
-    /**
-     * Fill Title
-     */
     await adminPage.fill(
         'input[name="sales[payment_methods][tabbypayment][title]"]',
-        tabbyConfig.title,
+        tabbyConfig.title
     );
 
-    /**
-     * Fill Description
-     */
     await adminPage.fill(
         'textarea[name="sales[payment_methods][tabbypayment][description]"]',
-        tabbyConfig.description,
+        tabbyConfig.description
     );
 
-    /**
-     * Fill Merchant Code
-     */
     await adminPage.fill(
         'input[name="sales[payment_methods][tabbypayment][merchant_code]"]',
-        tabbyConfig.merchantCode,
+        tabbyConfig.merchantCode
     );
 
     const toggle = adminPage.locator(
-        'input[name="sales[payment_methods][tabbypayment][active]"] + div',
+        'input[name="sales[payment_methods][tabbypayment][active]"] + div'
     );
 
     const className = await toggle.getAttribute("class");
@@ -48,24 +51,15 @@ export async function TabbyPaymentSettings(adminPage) {
         await toggle.click();
     }
 
-    /**
-     * Fill Test Public Key
-     */
     await adminPage.fill(
         'input[name="sales[payment_methods][tabbypayment][test_public]"]',
-        tabbyConfig.testPublicKey,
+        tabbyConfig.testPublicKey
     );
 
-    /**
-     * Fill Test Secret Key
-     */
     await adminPage.fill(
         'input[name="sales[payment_methods][tabbypayment][test_secret]"]',
-        tabbyConfig.testSecretKey,
+        tabbyConfig.testSecretKey
     );
 
-    /**
-     * Click Save Configuration
-     */
     await adminPage.getByRole("button", { name: "Save Configuration" }).click();
 }
