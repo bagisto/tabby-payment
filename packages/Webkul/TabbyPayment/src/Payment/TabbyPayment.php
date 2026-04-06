@@ -2,6 +2,8 @@
 
 namespace Webkul\TabbyPayment\Payment;
 
+use Illuminate\Support\Facades\Storage;
+
 class TabbyPayment extends Tabby
 {
     /**
@@ -36,5 +38,14 @@ class TabbyPayment extends Tabby
         }
 
         return $this->getConfigData('active');
+    }
+
+    public function getImage()
+    {
+        $url = $this->getConfigData('image');
+
+        return $url
+        ? Storage::url($url)
+        : Storage::url('tabby-payment/tabby-payment.png');
     }
 }

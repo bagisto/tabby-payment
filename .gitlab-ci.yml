@@ -1,0 +1,63 @@
+default:
+  tags:
+    - bagisto
+
+stages:
+  - playwright-test
+
+"Playwright Test":
+  stage: playwright-test
+
+  image: bagisto:v2.4.1
+
+  script:
+    # Install missing tools
+    - apt-get update -y && apt-get install -y zip unzip gnupg ca-certificates curl
+
+    # starting mysql in the background
+    - mysqld --user=mysql --daemonize
+    - for i in {1..30}; do if mysqladmin ping -h localhost --silent; then break; fi; sleep 1; done
+
+    # starting bagisto
+    - cd /var/www/html/bagisto
+    - php artisan serve --host=0.0.0.0 --port=8000 > server.log 2>&1 &
+    - echo "Waiting for server to start..."
+    - timeout 30 bash -c 'until curl -s http://127.0.0.1:8000 > /dev/null; do sleep 1; done'
+
+    # ---------------------------------------
+    # DHL Shipping installation
+    # ---------------------------------------
+    - cp -r $CI_PROJECT_DIR/packages/Webkul/TabbyPayment packages/Webkul
+
+    - |
+      sed -i 's/"Webkul\\\\TabbyPayment\\\\": "packages\/Webkul\/TabbyPayment\/src",/"Webkul\\\\TabbyPayment\\\\": "packages\/Webkul\/TabbyPayment\/src",\n        "Webkul\\\\TabbyPayment\\\\": "packages\/Webkul\/TabbyPayment\/src",/' composer.json
+    - |
+      sed -i 's/Webkul\\TabbyPayment\\Providers\\TabbyPaymentServiceProvider::class,/Webkul\\TabbyPayment\\Providers\\TabbyPaymentServiceProvider::class,\n    Webkul\\TabbyPayment\\Providers\\TabbyPaymentServiceProvider::class,/' bootstrap/providers.php
+
+    - composer dump-autoload
+    - php artisan optimize:clear
+
+    # ---------------------------------------
+    # running playwright tests
+    # ---------------------------------------
+    - cd packages/Webkul/TabbyPayment
+    - npm install
+    - npm install dotenv --save-dev
+    # Install @playwright/test explicitly
+    - npm install @playwright/test --save-dev
+    - npx playwright install
+    - npx playwright test --reporter=list --config=playwright.config.ts
+
+  after_script:
+    # Save test results and report
+    - mkdir -p "$CI_PROJECT_DIR/playwright-test-results"
+    - if [ -d "/var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/test-results" ]; then mv /var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw/test-results/* "$CI_PROJECT_DIR/playwright-test-results/"; fi
+    - if [ -d "/var/www/html/bagisto/packages/Webkul/TabbyPayment/playwright-report" ]; then mv /var/www/html/bagisto/packages/Webkul/TabbyPayment/playwright-report "$CI_PROJECT_DIR/playwright-test-results/"; fi
+    - cd $CI_PROJECT_DIR && zip -r playwright-test-results.zip playwright-test-results
+
+  artifacts:
+    when: always
+    paths:
+      - playwright-test-results/**
+      - test-results/**
+    expire_in: 1 day

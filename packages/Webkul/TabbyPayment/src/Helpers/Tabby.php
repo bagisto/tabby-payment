@@ -2,6 +2,7 @@
 
 namespace Webkul\TabbyPayment\Helpers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Http;
 use Webkul\Checkout\Facades\Cart;
 use Webkul\TabbyPayment\Services\DataPreparationHandler;
@@ -16,7 +17,7 @@ class Tabby
     /**
      * Checkout process for tabby gateway
      *
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function checkoutProcess()
     {

@@ -52,6 +52,10 @@ class TabbyPaymentServiceProvider extends ServiceProvider
                 dirname(__DIR__).'/Config/admin-menu.php', 'menu.admin'
             );
         }
+
+        $this->publishes([
+            __DIR__.'/../Resources/assets/images' => storage_path('app/public/tabby-payment'),
+        ], 'public');
     }
 
     /**

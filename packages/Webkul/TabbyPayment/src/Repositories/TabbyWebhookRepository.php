@@ -4,6 +4,7 @@ namespace Webkul\TabbyPayment\Repositories;
 
 use Illuminate\Container\Container;
 use Webkul\Core\Eloquent\Repository;
+use Webkul\TabbyPayment\Contracts\TabbyWebhook;
 
 class TabbyWebhookRepository extends Repository
 {
@@ -23,6 +24,6 @@ class TabbyWebhookRepository extends Repository
      */
     public function model(): string
     {
-        return \Webkul\TabbyPayment\Contracts\TabbyWebhook::class;
+        return TabbyWebhook::class;
     }
 }
