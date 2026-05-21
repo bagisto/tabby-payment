@@ -51,7 +51,7 @@ stages:
     # ---------------------------------------
     - cd /var/www/html/bagisto/packages/Webkul/TabbyPayment/tests/e2e-pw
     - npm install
-    - npx playwright install
+    - npx playwright install chromium
     - npx playwright test --reporter=list --config=playwright.config.ts
 
   after_script:
