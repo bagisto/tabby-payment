@@ -75,7 +75,7 @@ Admin can follow the following steps to enable Tabby Payment Gateway for the web
 ### Or Using Installer:
 
 - Unzip the respective extension zip and then merge "packages" and "storage" folders into project root directory.
-- Goto `config/app.php` file and add following line under 'providers'
+- Goto `bootstrap/provider.php` file and add following line under 'providers'
 
   ```
   Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider::class
