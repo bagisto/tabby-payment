@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'İade oluşturma hatası!',
+                'sendbox-error' => 'API isteği başarısız oldu',
             ],
         ],
         'orders' => [

@@ -44,6 +44,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'Refund creation error!',
+                'sendbox-error' => 'API request failed',
             ],
         ],
 

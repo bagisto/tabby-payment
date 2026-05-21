@@ -49,7 +49,13 @@ class PaymentController extends Controller
             ! empty($response['status'])
             && $response['status'] == self::STATUS_ERROR
         ) {
-            session()->flash('error', $response['errors'][0]['message']);
+            session()->flash('error', $response['errors'][0]['message'] ?? trans('tabbypayment::app.shop.error'));
+
+            return redirect()->route('shop.checkout.cart.index');
+        }
+
+        if (empty($response['configuration']['available_products']['installments'][0]['web_url'])) {
+            session()->flash('error', trans('tabbypayment::app.shop.error'));
 
             return redirect()->route('shop.checkout.cart.index');
         }
@@ -90,6 +96,12 @@ class PaymentController extends Controller
         $paymentId = request('payment_id');
 
         $data = $this->tabbyHelper->retrievePayment($paymentId);
+
+        if (! empty($data['status']) && $data['status'] == self::STATUS_ERROR) {
+            session()->flash('error', $data['errors'][0]['message'] ?? trans('tabbypayment::app.shop.error'));
+
+            return redirect()->route('shop.checkout.cart.index');
+        }
 
         $cartId = $data['order']['reference_id'];
 

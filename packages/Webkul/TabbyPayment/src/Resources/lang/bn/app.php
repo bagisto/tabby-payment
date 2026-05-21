@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'মুদ্রণ তৈরি করতে সমস্যা হয়েছে!',
+                'sendbox-error' => 'API অনুরোধ ব্যর্থ হয়েছে',
             ],
         ],
         'orders' => [

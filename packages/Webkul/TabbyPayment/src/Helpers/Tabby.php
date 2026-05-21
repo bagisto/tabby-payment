@@ -2,7 +2,7 @@
 
 namespace Webkul\TabbyPayment\Helpers;
 
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Webkul\Checkout\Facades\Cart;
 use Webkul\TabbyPayment\Services\DataPreparationHandler;
@@ -17,7 +17,7 @@ class Tabby
     /**
      * Checkout process for tabby gateway
      *
-     * @return JsonResponse
+     * @return array
      */
     public function checkoutProcess()
     {
@@ -72,11 +72,7 @@ class Tabby
             'Authorization' => 'Bearer '.$public,
         ])->post($this->getRequestUrl().'checkout', $postData);
 
-        if ($response->body()) {
-            return $response->json();
-        } else {
-            return response()->json(['error' => 'API request failed'], $response->status());
-        }
+        return $this->formatResponse($response);
     }
 
     /**
@@ -93,11 +89,7 @@ class Tabby
             'Authorization' => 'Bearer '.$secret,
         ])->get($this->getRequestUrl().'payments/'.$paymentId);
 
-        if ($response->body()) {
-            return $response->json();
-        } else {
-            return response()->json(['error' => 'API request failed'], $response->status());
-        }
+        return $this->formatResponse($response);
     }
 
     /**
@@ -237,11 +229,32 @@ class Tabby
             'Authorization' => 'Bearer '.$secret,
         ])->post($this->getRequestUrl().'payments/'.$paymentId.'/refunds', $postData);
 
-        if ($response->body()) {
-            return $response->json();
-        } else {
-            return response()->json(['error' => 'API request failed'], $response->status());
+        return $this->formatResponse($response);
+    }
+
+    /**
+     * Normalize Tabby API responses so callers always receive an array.
+     *
+     * @return array
+     */
+    private function formatResponse(Response $response)
+    {
+        $payload = $response->json();
+
+        if (is_array($payload)) {
+            return $payload;
         }
+
+        return [
+            'status' => 'error',
+            'error' => trans('tabbypayment::app.sales.refunds.create.sendbox-error'),
+            'errors' => [
+                [
+                    'message' => $response->body() ?: trans('tabbypayment::app.sales.refunds.create.sendbox-error'),
+                ],
+            ],
+            'http_status' => $response->status(),
+        ];
     }
 
     /**

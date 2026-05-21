@@ -38,8 +38,8 @@ return [
             ], [
                 'name' => 'public',
                 'title' => 'tabbypayment::app.configuration.index.sales.payment-methods.tabbypayment.fields.public',
-                'type' => 'depends',
-                'depend' => 'live_mode:1',
+                'type' => 'text',
+                'depends' => 'live_mode:1',
                 'validation' => 'required_if:live_mode,1',
                 'channel_based' => true,
                 'locale_based' => false,
@@ -47,8 +47,8 @@ return [
             ], [
                 'name' => 'secret',
                 'title' => 'tabbypayment::app.configuration.index.sales.payment-methods.tabbypayment.fields.secret',
-                'type' => 'depends',
-                'depend' => 'live_mode:1',
+                'type' => 'text',
+                'depends' => 'live_mode:1',
                 'validation' => 'required_if:live_mode,1',
                 'channel_based' => true,
                 'locale_based' => false,
@@ -68,7 +68,6 @@ return [
                 'validation' => 'required',
                 'channel_based' => true,
                 'locale_based' => false,
-                'validation' => 'required',
                 'info' => 'tabbypayment::app.configuration.index.sales.payment-methods.tabbypayment.fields.sandbox_info',
             ], [
                 'name' => 'active',

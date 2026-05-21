@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'Помилка створення повернення коштів!',
+                'sendbox-error' => 'Запит API не вдався',
             ],
         ],
         'orders' => [

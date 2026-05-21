@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => '退款创建错误！',
+                'sendbox-error' => 'API 请求失败',
             ],
         ],
         'orders' => [

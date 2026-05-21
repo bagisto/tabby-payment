@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'रिफंड निर्माण त्रुटि!',
+                'sendbox-error' => 'API अनुरोध विफल हुआ',
             ],
         ],
         'orders' => [

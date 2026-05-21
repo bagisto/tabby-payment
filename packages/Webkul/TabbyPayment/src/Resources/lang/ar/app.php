@@ -44,6 +44,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'خطأ في إنشاء استرداد الأموال!',
+                'sendbox-error' => 'فشل طلب API',
             ],
         ],
         'orders' => [

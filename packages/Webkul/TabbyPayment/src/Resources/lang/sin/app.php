@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'ආරාධනා හාමුදා දෝෂය!',
+                'sendbox-error' => 'API ඉල්ලීම අසාර්ථක විය',
             ],
         ],
         'orders' => [

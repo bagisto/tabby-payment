@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'Ошибка создания возврата!',
+                'sendbox-error' => 'Ошибка запроса API',
             ],
         ],
         'orders' => [

@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => 'خطا در ایجاد استرداد وجه!',
+                'sendbox-error' => 'API-aanvraag mislukt',
             ],
         ],
         'orders' => [

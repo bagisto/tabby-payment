@@ -43,6 +43,7 @@ return [
         'refunds' => [
             'create' => [
                 'creation-error' => '返金の作成エラー！',
+                'sendbox-error' => 'APIリクエストに失敗しました',
             ],
         ],
         'orders' => [
