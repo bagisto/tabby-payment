@@ -25,12 +25,20 @@ class DataPreparationHandler
     {
         $cart = Cart::getCart();
 
-        $customer = $this->customerRepository->find($cart->customer_id);
+        if ($cart->customer_id) {
+            $customer = $this->customerRepository->find($cart->customer_id);
+
+            return [
+                'email' => $customer->email,
+                'phone' => $customer->phone,
+                'name' => $customer->first_name . ' ' . $customer->last_name,
+            ];
+        }
 
         return [
-            'email' => $customer->email,
-            'phone' => $customer->phone,
-            'name' => $customer->first_name.' '.$customer->last_name,
+            'email' => $cart->customer_email,
+            'phone' => '',
+            'name' => $cart->customer_first_name . ' ' . $cart->customer_last_name,
         ];
     }
 
@@ -91,6 +99,14 @@ class DataPreparationHandler
     {
         $cart = Cart::getCart();
 
+        if (! $cart->customer_id) {
+            return [
+                'registered_since' => Carbon::now()->isoFormat('YYYY-MM-DDTHH:mm:ss[Z]'),
+                'loyalty_level' => 0,
+                'is_email_verified' => false,
+            ];
+        }
+
         $customer = $this->customerRepository->find($cart->customer_id);
 
         return [
@@ -109,6 +125,12 @@ class DataPreparationHandler
     {
         $cart = Cart::getCart();
 
+        $orderHistory = [];
+
+        if (! $cart->customer_id) {
+            return $orderHistory;
+        }
+
         $orders = $this->orderRepository
             ->where('customer_id', $cart->customer_id)
             ->orderBy('created_at', 'desc')
@@ -116,8 +138,6 @@ class DataPreparationHandler
             ->get();
 
         $customer = $this->customerRepository->find($cart->customer_id);
-
-        $orderHistory = [];
 
         foreach ($orders as $order) {
             $orderData['purchased_at'] = Carbon::parse($order->created_at)->isoFormat('YYYY-MM-DDTHH:mm:ss[Z]');
@@ -131,7 +151,7 @@ class DataPreparationHandler
             // Buyer information
             $orderData['buyer']['phone'] = $customer->phone;
 
-            $orderData['buyer']['name'] = $customer->first_name.' '.$customer->last_name;
+            $orderData['buyer']['name'] = $customer->first_name . ' ' . $customer->last_name;
 
             $orderData['buyer']['email'] = $customer->email;
 
