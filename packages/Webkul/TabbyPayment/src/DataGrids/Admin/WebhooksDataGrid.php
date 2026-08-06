@@ -9,6 +9,17 @@ use Webkul\DataGrid\DataGrid;
 class WebhooksDataGrid extends DataGrid
 {
     /**
+     * Primary column.
+     *
+     * The base class defaults to `id`, which this grid does not select. It is
+     * also what the grid sorts by and what the front end keys each row on, so
+     * it has to name a column that is actually in the result set.
+     *
+     * @var string
+     */
+    protected $primaryColumn = 'webhook_id';
+
+    /**
      * Prepare query builder.
      *
      * @return Builder
@@ -37,16 +48,25 @@ class WebhooksDataGrid extends DataGrid
         $this->addColumn([
             'index' => 'webhook_id',
             'label' => trans('tabbypayment::app.admin.webhook.datagrid.id'),
-            'type' => 'integer',
+            'type' => 'string',
             'searchable' => false,
             'filterable' => true,
             'sortable' => true,
         ]);
 
         $this->addColumn([
+            'index' => 'code',
+            'label' => trans('tabbypayment::app.admin.webhook.datagrid.code'),
+            'type' => 'string',
+            'searchable' => false,
+            'filterable' => false,
+            'sortable' => false,
+        ]);
+
+        $this->addColumn([
             'index' => 'url',
             'label' => trans('tabbypayment::app.admin.webhook.datagrid.url'),
-            'type' => 'text',
+            'type' => 'string',
             'searchable' => false,
             'filterable' => false,
             'sortable' => false,
@@ -54,26 +74,27 @@ class WebhooksDataGrid extends DataGrid
 
         $this->addColumn([
             'index' => 'is_test',
-            'label' => trans('tabbypayment::app.admin.webhook.datagrid.env_status'),
-            'type' => 'text',
+            'label' => trans('tabbypayment::app.admin.webhook.datagrid.env-status'),
+            'type' => 'boolean',
             'searchable' => false,
             'filterable' => false,
             'sortable' => false,
             'closure' => function ($row) {
                 if ($row->is_test) {
-                    return '<a href="#" class="text-yellow-600 cursor-pointer hover:underline">Test URL<a>';
+                    return '<p class="label-pending">'.trans('tabbypayment::app.admin.webhook.datagrid.test').'</p>';
                 }
+
+                return '<p class="label-active">'.trans('tabbypayment::app.admin.webhook.datagrid.production').'</p>';
             },
         ]);
 
         $this->addColumn([
             'index' => 'created_at',
-            'label' => trans('tabbypayment::app.admin.webhook.datagrid.created_at'),
-            'type' => 'text',
+            'label' => trans('tabbypayment::app.admin.webhook.datagrid.created-at'),
+            'type' => 'datetime',
             'searchable' => false,
             'filterable' => false,
             'sortable' => false,
         ]);
-
     }
 }

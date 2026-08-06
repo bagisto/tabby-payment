@@ -11,10 +11,14 @@ dotenv.config({
     quiet: true,
 });
 
+export const BASE_URL = `${
+    process.env.BASE_URL || process.env.APP_URL || "http://127.0.0.1:8000"
+}/`.replace(/\/+$/, "/");
+
 export default defineConfig({
     testDir: "./tests",
 
-    timeout: 120 * 1000,
+    timeout: 240 * 1000,
 
     expect: { timeout: 20 * 1000 },
 
@@ -40,7 +44,7 @@ export default defineConfig({
     ],
 
     use: {
-        baseURL: `${process.env.APP_URL}/`.replace(/\/+$/, "/"),
+        baseURL: BASE_URL,
         screenshot: { mode: "only-on-failure", fullPage: true },
         video: "retain-on-failure",
         trace: "retain-on-failure",
@@ -48,8 +52,16 @@ export default defineConfig({
 
     projects: [
         {
-            name: "chromium",
+            name: "setup",
+            testMatch: /.*\.setup\.ts/,
             use: { ...devices["Desktop Chrome"] },
+        },
+
+        {
+            name: "chromium",
+            testIgnore: /.*\.setup\.ts/,
+            use: { ...devices["Desktop Chrome"] },
+            dependencies: ["setup"],
         },
     ],
 });

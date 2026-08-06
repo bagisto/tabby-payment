@@ -2,11 +2,11 @@
 
 namespace Webkul\TabbyPayment\Http\Controllers;
 
-use Webkul\Checkout\Facades\Cart;
+use Illuminate\Http\RedirectResponse;
 use Webkul\Checkout\Repositories\CartRepository;
-use Webkul\Sales\Repositories\InvoiceRepository;
-use Webkul\Sales\Repositories\OrderRepository;
 use Webkul\TabbyPayment\Helpers\Tabby;
+use Webkul\TabbyPayment\Payment\TabbyPayment;
+use Webkul\TabbyPayment\Services\OrderManager;
 
 class PaymentController extends Controller
 {
@@ -20,7 +20,7 @@ class PaymentController extends Controller
 
     public const AUTHORIZED = 'AUTHORIZED';
 
-    public const ORDER_STATUS = 'processing';
+    public const CLOSED = 'CLOSED';
 
     public const STATUS_ERROR = 'error';
 
@@ -31,18 +31,23 @@ class PaymentController extends Controller
      */
     public function __construct(
         protected Tabby $tabbyHelper,
-        protected OrderRepository $orderRepository,
         protected CartRepository $cartRepository,
-        protected InvoiceRepository $invoiceRepository,
+        protected OrderManager $orderManager,
     ) {}
 
     /**
      * Send to payment hosted page
-     *
-     * @return void
      */
-    public function redirect()
+    public function redirect(): RedirectResponse
     {
+        if (! $this->tabbyHelper->isCurrencySupported()) {
+            session()->flash('error', trans('tabbypayment::app.shop.currency-not-supported', [
+                'currencies' => implode(', ', app(TabbyPayment::class)->getAcceptedCurrencies()),
+            ]));
+
+            return redirect()->route('shop.checkout.cart.index');
+        }
+
         $response = $this->tabbyHelper->checkoutProcess();
 
         if (
@@ -54,44 +59,38 @@ class PaymentController extends Controller
             return redirect()->route('shop.checkout.cart.index');
         }
 
-        if (empty($response['configuration']['available_products']['installments'][0]['web_url'])) {
-            session()->flash('error', trans('tabbypayment::app.shop.error'));
+        $rejectionReason = $response['configuration']['products']['installments']['rejection_reason'] ?? null;
 
-            return redirect()->route('shop.checkout.cart.index');
-        }
-
-        switch ($response['configuration']['products']['installments']['rejection_reason']) {
+        switch ($rejectionReason) {
             case self::STATUS_REJECTED_AMOUNT_HIGHT:
                 session()->flash('error', trans('tabbypayment::app.shop.order-amount-too-high'));
 
                 return redirect()->route('shop.checkout.cart.index');
-
-                break;
 
             case self::STATUS_REJECTED_AMOUNT_LOW:
                 session()->flash('error', trans('tabbypayment::app.shop.order-amount-low'));
 
                 return redirect()->route('shop.checkout.cart.index');
 
-                break;
-
             case self::STATUS_REJECTED_NOT_AVAILABLE:
                 session()->flash('error', trans('tabbypayment::app.shop.not-available'));
 
                 return redirect()->route('shop.checkout.cart.index');
+        }
 
-                break;
+        if (empty($response['configuration']['available_products']['installments'][0]['web_url'])) {
+            session()->flash('error', trans('tabbypayment::app.shop.error'));
+
+            return redirect()->route('shop.checkout.cart.index');
         }
 
         return redirect()->to($response['configuration']['available_products']['installments'][0]['web_url']);
     }
 
     /**
-     * Payement captured
-     *
-     * @return void
+     * Payment captured
      */
-    public function success()
+    public function success(): RedirectResponse
     {
         $paymentId = request('payment_id');
 
@@ -103,41 +102,64 @@ class PaymentController extends Controller
             return redirect()->route('shop.checkout.cart.index');
         }
 
-        $cartId = $data['order']['reference_id'];
+        if (! in_array($data['status'] ?? null, [self::AUTHORIZED, self::CLOSED], true)) {
+            \Log::warning('Tabby: refused a return to the success page, the payment is not paid for', [
+                'payment_id' => $paymentId,
+                'status' => $data['status'] ?? null,
+            ]);
 
-        if ($data['status'] == self::AUTHORIZED) {
-            $this->tabbyHelper->capturePayment($paymentId, $data['amount']);
+            session()->flash('error', trans('tabbypayment::app.shop.failure'));
+
+            return redirect()->route('shop.checkout.cart.index');
         }
 
-        $order = $this->orderRepository->create(Cart::prepareDataForOrder());
-
-        $order = $this->orderRepository->update(['status' => self::ORDER_STATUS], $order->id);
+        $cartId = $data['order']['reference_id'];
 
         $cart = $this->cartRepository->find($cartId);
 
-        $cart->tabby_payment_txn = $paymentId;
+        if (! $cart) {
+            session()->flash('error', trans('tabbypayment::app.shop.error'));
 
-        $cart->tabby_payment = true;
-
-        $cart->save();
-
-        if ($order->canInvoice()) {
-            $invoice = $this->invoiceRepository->create($this->prepareInvoiceData($order));
+            return redirect()->route('shop.checkout.cart.index');
         }
 
-        Cart::deActivateCart();
+        $status = $data['status'];
 
-        session()->flash('order', $order);
+        if ($status == self::AUTHORIZED) {
+            $capture = $this->tabbyHelper->capturePayment(
+                $paymentId,
+                $data['amount'],
+                $this->tabbyHelper->captureReference($cartId)
+            );
+
+            if ($this->tabbyHelper->isErrorResponse($capture)) {
+                \Log::error('Tabby capture failed on browser return', [
+                    'payment_id' => $paymentId,
+                    'cart_id' => $cartId,
+                    'response' => $capture,
+                ]);
+            } else {
+                $status = self::CLOSED;
+            }
+        }
+
+        $order = $this->orderManager->place($cart, $paymentId, $status);
+
+        if (! $order) {
+            session()->flash('error', trans('tabbypayment::app.shop.error'));
+
+            return redirect()->route('shop.checkout.cart.index');
+        }
+
+        session()->flash('order_id', $order->id);
 
         return redirect()->route('shop.checkout.onepage.success');
     }
 
     /**
      * Payment failed due to some invalid request data
-     *
-     * @return void
      */
-    public function failure()
+    public function failure(): RedirectResponse
     {
         session()->flash('error', trans('tabbypayment::app.shop.failure'));
 
@@ -146,33 +168,11 @@ class PaymentController extends Controller
 
     /**
      * Payment cancelled by customer
-     *
-     * @return void
      */
-    public function cancel()
+    public function cancel(): RedirectResponse
     {
         session()->flash('error', trans('tabbypayment::app.shop.cancel'));
 
         return redirect()->route('shop.checkout.cart.index');
-    }
-
-    /**
-     * Prepares order's invoice data for creation
-     *
-     * @return array
-     */
-    protected function prepareInvoiceData($order)
-    {
-        try {
-            $invoiceData = ['order_id' => $order->id];
-
-            foreach ($order->items as $item) {
-                $invoiceData['invoice']['items'][$item->id] = $item->qty_to_invoice;
-            }
-
-            return $invoiceData;
-        } catch (\Exception $e) {
-            \Log::error('prepareInvoiceData captured log: '.$e->getMessage());
-        }
     }
 }

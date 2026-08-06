@@ -3,10 +3,9 @@
 return [
     [
         'key' => 'settings.tabby',
-        'name' => 'Tabby Webhook',
-        'route' => 'tabbypament.admin.webhook',
-        'sort' => 6,
+        'name' => 'tabbypayment::app.admin.webhook.title',
+        'route' => 'admin.tabbypayment.webhooks.index',
+        'sort' => 11,
         'icon' => '',
-        'icon-class' => 'dashboard-icon',
     ],
 ];

@@ -1,10 +1,10 @@
 import { Page, expect } from "@playwright/test";
 
 export async function createAddress(page: Page): Promise<void> {
-    // Wait for form to be ready
-    await page.waitForLoadState("networkidle");
+    await page
+        .locator('input[name="billing.company_name"]')
+        .waitFor({ state: "visible", timeout: 30000 });
 
-    // Fill Billing Address (ALWAYS NEW)
     await page.fill('input[name="billing.company_name"]', "Webkul");
     await page.fill('input[name="billing.first_name"]', "John");
     await page.fill('input[name="billing.last_name"]', "Doe");
@@ -18,7 +18,6 @@ export async function createAddress(page: Page): Promise<void> {
     await page.fill('input[name="billing.postcode"]', "201301");
     await page.fill('input[name="billing.phone"]', "9999999999");
 
-    // ALWAYS use billing as shipping
     const useBillingForShipping = page.locator(
         'input[name="billing.use_for_shipping"]',
     );
@@ -27,7 +26,6 @@ export async function createAddress(page: Page): Promise<void> {
         await useBillingForShipping.check({ force: true });
     }
 
-    // Optional: ensure NOT saving address (important)
     const saveAddress = page.locator('input[name="billing.save_address"]');
 
     if (await saveAddress.count()) {

@@ -2,10 +2,11 @@
 
 namespace Webkul\TabbyPayment\Http\Controllers\Admin;
 
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 use Webkul\TabbyPayment\DataGrids\Admin\WebhooksDataGrid;
-use Webkul\TabbyPayment\Helpers\Tabby;
 use Webkul\TabbyPayment\Http\Controllers\Controller;
-use Webkul\TabbyPayment\Repositories\TabbyWebhookRepository;
+use Webkul\TabbyPayment\Services\WebhookManager;
 
 class WebhookController extends Controller
 {
@@ -15,19 +16,18 @@ class WebhookController extends Controller
      * @return void
      */
     public function __construct(
-        protected Tabby $tabbyHelper,
-        protected TabbyWebhookRepository $tabbyWebhookRepository,
+        protected WebhookManager $webhookManager,
     ) {}
 
     /**
      * List webhooks
      *
-     * @return void
+     * @return View
      */
     public function index()
     {
         if (request()->ajax()) {
-            return app(WebhooksDataGrid::class);
+            return datagrid(WebhooksDataGrid::class)->process();
         }
 
         return view('tabbypayment::admin.webhook.index');
@@ -35,65 +35,17 @@ class WebhookController extends Controller
 
     /**
      * Generate webhook
-     *
-     * @return void
      */
-    public function generate()
+    public function generate(): RedirectResponse
     {
-        $webhooks = [
-            [
-                'code' => 'sandbox_notification',
-                'url' => route('shop.tabbypayment.notification_sandbox'),
-                'is_test' => 1,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ],
-            [
-                'code' => 'production_notification',
-                'url' => route('shop.tabbypayment.notification_production'),
-                'is_test' => 0,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ],
-        ];
+        if (! $this->webhookManager->sync()) {
+            session()->flash('error', trans('tabbypayment::app.admin.webhook.generate-error'));
 
-        try {
-            $this->removeWebhooks();
-        } catch (\Exception $e) {
-
-        }
-
-        foreach ($webhooks as $webhook) {
-            $response = $this->tabbyHelper->registerWebhook(['url' => $webhook['url'], 'is_test' => (bool) $webhook['is_test']]);
-            if (! empty($response['id'])) {
-                $webhook['webhook_id'] = $response['id'];
-
-                $this->tabbyWebhookRepository->create($webhook);
-            }
+            return redirect()->back();
         }
 
         session()->flash('success', trans('tabbypayment::app.admin.webhook.generate-msg'));
 
         return redirect()->back();
-    }
-
-    /**
-     * Get webhooks
-     *
-     * @return void
-     */
-    private function removeWebhooks()
-    {
-        $webhooks = $this->tabbyWebhookRepository->get();
-
-        if ($webhooks->isEmpty()) {
-            return;
-        }
-
-        foreach ($webhooks as $webhook) {
-            $this->tabbyHelper->removeWebhook($webhook->webhook_id);
-
-            $this->tabbyWebhookRepository->find($webhook->id)->delete();
-        }
     }
 }

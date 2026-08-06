@@ -1,27 +1,127 @@
-name: Playwright Tests
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+## Copy this file into the Bagisto project's `.github/workflows/` directory to
+## run the Tabby Payment end-to-end suite in CI. It cannot run from where it
+## sits — GitHub only picks up workflows at the repository root.
+##
+## The suite drives the package's simulated gateway, which the tests switch on
+## themselves through Mock Mode, so no Tabby merchant account and no outbound
+## network access are needed.
+
+name: Tabby Payment | Playwright Tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: 1
+
 jobs:
-  test:
+  tabby_payment_playwright_test:
+    runs-on: ${{ matrix.operating-systems }}
+
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        operating-systems: [ubuntu-latest]
+        php-versions: ['8.3']
+        node-version: ['22.13.1']
+
+    name: Tabby Payment | Playwright Tests
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: bagisto
+        ports:
+          - 3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-versions }}
+          extensions: curl, fileinfo, gd, intl, mbstring, openssl, pdo, pdo_mysql, tokenizer, zip
+          ini-values: error_reporting=E_ALL
+          tools: composer:v2
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install Node.js Dependencies
+        run: npm install
+        working-directory: packages/Webkul/TabbyPayment/tests/e2e-pw
+
+      - name: Install Playwright Browsers
+        run: |
+          sudo apt-get update --allow-releaseinfo-change
+          npx playwright install --with-deps chromium
+        working-directory: packages/Webkul/TabbyPayment/tests/e2e-pw
+
+      - name: Setting Environment
+        run: |
+          cp .env.example .env
+          sed -i "s|^\(DB_HOST=\s*\).*$|\1127.0.0.1|" .env
+          sed -i "s|^\(DB_PORT=\s*\).*$|\1${{ job.services.mysql.ports['3306'] }}|" .env
+          sed -i "s|^\(DB_DATABASE=\s*\).*$|\1bagisto|" .env
+          sed -i "s|^\(DB_USERNAME=\s*\).*$|\1root|" .env
+          sed -i "s|^\(DB_PASSWORD=\s*\).*$|\1root|" .env
+          sed -i "s|^\(APP_DEBUG=\s*\).*$|\1false|" .env
+          sed -i "s|^\(APP_URL=\s*\).*$|\1http://127.0.0.1:8000|" .env
+
+      - name: Install Composer Dependencies
+        run: composer install
+
+      - name: Running Bagisto Installer
+        run: php artisan bagisto:install --no-interaction
+
+      - name: Installing Tabby Payment
+        run: php artisan bagisto-tabby:install
+
+      ## Tabby offers itself in AED only, and a stock install ships USD alone.
+      - name: Adding The AED Currency To The Default Channel
+        run: |
+          php artisan tinker --execute="
+            \$currency = Webkul\Core\Models\Currency::firstOrCreate(
+                ['code' => 'AED'],
+                ['name' => 'UAE Dirham', 'symbol' => 'AED', 'decimal' => 2]
+            );
+            Webkul\Core\Models\CurrencyExchangeRate::updateOrCreate(
+                ['target_currency' => \$currency->id],
+                ['rate' => 3.6725]
+            );
+            Webkul\Core\Models\Channel::first()->currencies()->syncWithoutDetaching([\$currency->id]);
+          "
+
+      - name: Start Laravel Server
+        env:
+          PHP_CLI_SERVER_WORKERS: 8
+        run: |
+          php artisan serve --host=0.0.0.0 --port=8000 --no-reload > server.log 2>&1 &
+          timeout 30 bash -c 'until curl -s http://127.0.0.1:8000 > /dev/null; do sleep 1; done'
+
+      - name: Run Playwright Tests
+        run: npx playwright test --config=tests/e2e-pw/playwright.config.ts
+        working-directory: packages/Webkul/TabbyPayment
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tabby-payment-test-results-${{ github.run_id }}-${{ github.run_number }}
+          path: |
+            packages/Webkul/TabbyPayment/tests/e2e-pw/playwright-report
+            packages/Webkul/TabbyPayment/tests/e2e-pw/test-results
+            server.log
+            storage/logs/laravel.log
+          retention-days: 1

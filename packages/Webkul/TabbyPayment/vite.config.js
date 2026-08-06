@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         plugins: [
             laravel({
                 hotFile: "../../../public/tabbypayment-vite.hot",
-                publicDirectory: "../../../public",
+                publicDirectory: "publishable/public",
                 buildDirectory: "themes/tabbypayment/build",
                 input: [
                     "src/Resources/assets/css/app.css",

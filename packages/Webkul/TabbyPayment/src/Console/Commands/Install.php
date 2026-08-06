@@ -40,22 +40,11 @@ class Install extends Command
         $this->warn('Step: Publishing Tabby provider files...');
         $this->call('vendor:publish', [
             '--provider' => 'Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider',
+            '--force' => true,
         ]);
         $this->info('Provider published.');
 
-        // Step 3: Publish views
-        $this->warn('Step: Publishing views...');
-        $this->call('vendor:publish', [
-            '--tag' => 'tabbypayment',
-        ]);
-        $this->info('Views published.');
-
-        // Step 4: Generate webhook
-        $this->warn('Step: Generating webhook...');
-        $this->call('tabby:webhook');
-        $this->info('Webhook generated.');
-
-        // Step 5: Clear cache
+        // Step 3: Clear cache
         $this->warn('Step: Clearing cache...');
         $this->call('optimize:clear');
         $this->info('Cache cleared.');
@@ -63,5 +52,6 @@ class Install extends Command
         $this->info('-----------------------------');
         $this->info('Congratulations!');
         $this->info('Bagisto Tabby Payment installed successfully.');
+        $this->info('Next: add your Tabby keys under Configure -> Sales -> Payment Methods, then run `php artisan tabby:webhook` to register the notification webhook.');
     }
 }

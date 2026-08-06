@@ -2,7 +2,6 @@
 
 namespace Webkul\TabbyPayment\Providers;
 
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Webkul\TabbyPayment\Console\Commands\Install;
 use Webkul\TabbyPayment\Console\Commands\WebhookRegistration;
@@ -16,7 +15,7 @@ class TabbyPaymentServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
 
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
 
@@ -24,37 +23,12 @@ class TabbyPaymentServiceProvider extends ServiceProvider
 
         $this->loadTranslationsFrom(__DIR__.'/../Resources/lang', 'tabbypayment');
 
-        $this->publishes([
-            __DIR__.'/../Resources/views/shop/default/checkout/onepage/summary.blade.php' => public_path('../resources/themes/essenzi/views/checkout/onepage/summary.blade.php'),
-
-        ]);
-
-        $this->publishes([
-            __DIR__.'/../Resources/views/admin/sales/orders/view.blade.php' => resource_path('views/vendor/admin/sales/orders/view.blade.php'),
-        ], 'tabbypayment');
-
         $this->app->register(ModuleServiceProvider::class);
 
-        if ((bool) core()->getConfigData('sales.payment_methods.tabbypayment.active')) {
-            Event::listen('bagisto.shop.products.price.after', function ($viewRenderEventManager) {
-                $viewRenderEventManager->addTemplate('tabbypayment::shop.default.promo');
-            });
-
-            Event::listen('bagisto.shop.checkout.cart.controls.after', function ($viewRenderEventManager) {
-                $viewRenderEventManager->addTemplate('tabbypayment::shop.default.tabby-promotion');
-            });
-
-            Event::listen('bagisto.shop.summary.place-order-button.after', function ($viewRenderEventManager) {
-                $viewRenderEventManager->addTemplate('tabbypayment::shop.default.tabby-card');
-            });
-
-            $this->mergeConfigFrom(
-                dirname(__DIR__).'/Config/admin-menu.php', 'menu.admin'
-            );
-        }
+        $this->app->register(EventServiceProvider::class);
 
         $this->publishes([
-            __DIR__.'/../Resources/assets/images' => storage_path('app/public/tabby-payment'),
+            __DIR__.'/../../publishable/public' => public_path('/'),
         ], 'public');
     }
 
@@ -66,13 +40,28 @@ class TabbyPaymentServiceProvider extends ServiceProvider
     public function register()
     {
         $this->mergeConfigFrom(
-            dirname(__DIR__).'/Config/paymentmethods.php',
+            dirname(__DIR__).'/Config/payment-methods.php',
             'payment_methods'
         );
 
         $this->mergeConfigFrom(
             dirname(__DIR__).'/Config/system.php',
             'core'
+        );
+
+        $this->mergeConfigFrom(
+            dirname(__DIR__).'/Config/bagisto-vite.php',
+            'bagisto-vite.viters'
+        );
+
+        $this->mergeConfigFrom(
+            dirname(__DIR__).'/Config/admin-menu.php',
+            'menu.admin'
+        );
+
+        $this->mergeConfigFrom(
+            dirname(__DIR__).'/Config/acl.php',
+            'acl'
         );
 
         $this->registerCommands();

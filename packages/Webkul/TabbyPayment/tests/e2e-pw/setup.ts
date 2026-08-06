@@ -13,6 +13,27 @@ type AdminFixtures = {
     shopPage: Page;
 };
 
+const DEBUGBAR_STYLE =
+    ".phpdebugbar, .phpdebugbar-open-btn { display: none !important; }";
+
+async function hideDebugbar(page: Page) {
+    await page.addInitScript((css) => {
+        const inject = () => {
+            const style = document.createElement("style");
+
+            style.textContent = css;
+
+            document.head?.appendChild(style);
+        };
+
+        if (document.head) {
+            inject();
+        } else {
+            document.addEventListener("DOMContentLoaded", inject);
+        }
+    }, DEBUGBAR_STYLE);
+}
+
 export const test = base.extend<AdminFixtures>({
     adminPage: async ({ browser }, use) => {
         fs.mkdirSync(STATE_DIR_PATH, { recursive: true });
@@ -24,6 +45,8 @@ export const test = base.extend<AdminFixtures>({
         );
 
         const page = await context.newPage();
+
+        await hideDebugbar(page);
 
         if (!authExists) {
             await loginAsAdmin(page);
@@ -51,6 +74,8 @@ export const test = base.extend<AdminFixtures>({
     shopPage: async ({ browser }, use) => {
         const context = await browser.newContext();
         const page = await context.newPage();
+
+        await hideDebugbar(page);
 
         await use(page);
         await context.close();

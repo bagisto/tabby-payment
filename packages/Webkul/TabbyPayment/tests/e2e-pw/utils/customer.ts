@@ -1,7 +1,16 @@
 import { expect, type Page } from "@playwright/test";
 import { createAddress } from "./Address";
 
-export async function registerAndLoginCustomer(page: Page): Promise<void> {
+export type TestCustomer = {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+};
+
+export async function registerAndLoginCustomer(
+    page: Page,
+): Promise<TestCustomer> {
     const timestamp = Date.now();
 
     const customer = {
@@ -62,28 +71,134 @@ export async function registerAndLoginCustomer(page: Page): Promise<void> {
             page.getByRole("button", { name: /sign in/i }).click(),
         ]);
     }
+
+    await settle(page);
+
+    return customer;
+}
+
+export const TABBY_ACCEPTED_CURRENCIES = ["AED", "SAR", "KWD"];
+
+function currencySwitcherToggle(page: Page) {
+    return page
+        .locator('div[role="button"]')
+        .filter({ has: page.locator('span[role="presentation"]') })
+        .filter({ hasText: /\b[A-Z]{3}\b/ })
+        .first();
+}
+
+function currencySwitcherOption(page: Page, currencyCode: string) {
+    return page
+        .locator("span.cursor-pointer")
+        .filter({ hasText: new RegExp(`\\b${currencyCode}\\b`) })
+        .first();
+}
+
+export async function currentCurrencyCode(page: Page): Promise<string> {
+    const toggle = currencySwitcherToggle(page);
+
+    await toggle
+        .waitFor({ state: "attached", timeout: 30000 })
+        .catch(() => null);
+
+    if (!(await toggle.count())) {
+        throw new Error(
+            `${page.url()} renders no storefront currency switcher, so the active currency cannot be read. Bagisto only renders it once the current channel offers more than one currency or locale, and never on the cart and checkout pages.`,
+        );
+    }
+
+    const label = ((await toggle.textContent()) ?? "").trim();
+
+    return label.match(/\b[A-Z]{3}\b/)?.[0] ?? "";
+}
+
+export async function settle(page: Page): Promise<void> {
+    await page
+        .waitForLoadState("networkidle", { timeout: 30000 })
+        .catch(() => null);
 }
 
 export async function selectCurrency(
     page: Page,
     currencyCode: string = "AED",
 ): Promise<void> {
-    await page.goto(`/?currency=${currencyCode}`, {
-        waitUntil: "domcontentloaded",
-    });
+    let applied = "";
 
-    await expect(page.locator("body")).toContainText(
-        new RegExp(`\\b${currencyCode}\\b`, "i"),
-        {
-            timeout: 10000,
-        },
+    for (let attempt = 0; attempt < 5; attempt++) {
+        await settle(page);
+
+        await page.goto(`/?currency=${currencyCode}`, {
+            waitUntil: "domcontentloaded",
+        });
+
+        await settle(page);
+
+        if ((await currentCurrencyCode(page)) !== currencyCode) {
+            await currencySwitcherToggle(page).click();
+
+            const option = currencySwitcherOption(page, currencyCode);
+
+            await option
+                .waitFor({ state: "visible", timeout: 20000 })
+                .catch(() => null);
+
+            if (!(await option.count())) {
+                throw new Error(
+                    `The storefront currency switcher does not offer ${currencyCode}. Enable it on the current channel first.`,
+                );
+            }
+
+            await Promise.all([
+                page.waitForLoadState("domcontentloaded"),
+                option.click(),
+            ]);
+
+            await settle(page);
+        }
+
+        await page.goto("/", { waitUntil: "domcontentloaded" });
+
+        await settle(page);
+
+        applied = await currentCurrencyCode(page);
+
+        if (applied === currencyCode) {
+            return;
+        }
+    }
+
+    throw new Error(
+        `The storefront kept falling back to ${applied || "an unknown currency"} after ${currencyCode} was selected. A request still in flight from the previous page wrote its own session back over it.`,
     );
+}
 
-    const currencyTrigger = page.locator('div[role="button"]').first();
+export async function expectAcceptedCurrency(page: Page): Promise<string> {
+    const code = await currentCurrencyCode(page);
 
-    await expect(currencyTrigger).toContainText(new RegExp(currencyCode, "i"), {
-        timeout: 10000,
-    });
+    expect(
+        TABBY_ACCEPTED_CURRENCIES,
+        `the storefront is browsing in ${code || "an unknown currency"}, which tabby does not accept`,
+    ).toContain(code);
+
+    return code;
+}
+
+export async function flashMessages(page: Page): Promise<string[]> {
+    const html = await page.content().catch(() => "");
+
+    const match = html.match(/let flashes = (\[[\s\S]*?\]);/);
+
+    if (!match) {
+        return [];
+    }
+
+    try {
+        return (JSON.parse(match[1]) as Array<{ message?: string }>).map(
+            (flash) => String(flash.message ?? ""),
+        );
+    } catch {
+        return [];
+    }
 }
 
 export async function selectSavedAddress(page: Page): Promise<void> {
@@ -141,10 +256,30 @@ export async function createSimpleProduct(adminPage) {
         .click({ force: true });
     await createModal.waitFor({ state: "hidden" });
 
-    await adminPage.waitForLoadState("networkidle");
     const nameInput = adminPage.locator('input[name="name"]').first();
-    await nameInput.waitFor({ state: "visible" });
-    await nameInput.fill(name);
+    await nameInput.waitFor({ state: "visible", timeout: 30000 });
+
+    const urlKeyInput = adminPage.locator('input[name="url_key"]').first();
+    await urlKeyInput.waitFor({ state: "visible", timeout: 30000 });
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+        await nameInput.fill("");
+        await nameInput.fill(name);
+        await nameInput.blur();
+
+        if ((await urlKeyInput.inputValue()).trim() !== "") {
+            break;
+        }
+
+        await adminPage.waitForTimeout(1000);
+    }
+
+    if ((await urlKeyInput.inputValue()).trim() === "") {
+        await urlKeyInput.fill(name);
+    }
+
+    await expect(nameInput).toHaveValue(name);
+    await expect(urlKeyInput).not.toHaveValue("");
 
     await adminPage.fillInTinymce(
         "#short_description_ifr",
@@ -224,7 +359,11 @@ export async function createSimpleProduct(adminPage) {
     }
 
     await adminPage.locator("button.primary-button:visible").first().click();
-    await adminPage.waitForLoadState("networkidle");
+    await adminPage.waitForLoadState("domcontentloaded");
+
+    await expect(adminPage.getByText(/successfully/i).first()).toBeVisible({
+        timeout: 30000,
+    });
 
     return { name, sku, price };
 }
@@ -244,10 +383,6 @@ export async function addProductToCart(
             )
             .first();
 
-    /**
-     * Product pages are reachable by URL key after creation, so try that first
-     * and fall back to search only when storefront indexing lags behind.
-     */
     await page.goto(productUrl, { waitUntil: "domcontentloaded" });
 
     const productPageVisible = await getVisibleAddToCartButton()
@@ -322,6 +457,8 @@ export async function proceedToCheckout(checkoutPage: Page): Promise<void> {
     await expect(
         checkoutPage.locator('input[name="payment[method]"]').first(),
     ).toBeAttached({ timeout: 20000 });
+
+    await settle(checkoutPage);
 }
 
 export async function selectShippingIfVisibleForThisStore(
@@ -365,45 +502,98 @@ export async function selectShippingIfVisibleForThisStore(
     }
 }
 
+export async function cartPaymentMethod(page: Page): Promise<string | null> {
+    const response = await page.request
+        .get("api/checkout/onepage/summary", {
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                Accept: "application/json",
+            },
+        })
+        .catch(() => null);
+
+    if (!response?.ok()) {
+        return null;
+    }
+
+    const body = await response.json().catch(() => null);
+
+    return body?.data?.payment_method ?? null;
+}
+
 export async function placeOrderWithTabbyPayment(page: Page): Promise<void> {
     const paymentOptions = page.locator('input[name="payment[method]"]');
     await expect(paymentOptions.first()).toBeAttached({ timeout: 20000 });
 
     const tabbyPaymentOption = page.locator(
-        'input[name="payment[method]"][value="tabbypayment"]',
+        'input[name="payment[method]"]#tabbypayment',
     );
 
-    const tabbyPaymentCard = page
-        .locator("label")
-        .filter({ hasText: /tabby/i })
-        .first();
+    const tabbyPaymentCard = page.locator('label[for="tabbypayment"]').last();
 
-    const tabbyPaymentImage = page.locator('label[for="tabbypayment"]').first();
-
-    if (await tabbyPaymentOption.count()) {
-        await tabbyPaymentOption.check({ force: true });
-    } else if (await tabbyPaymentCard.isVisible().catch(() => false)) {
-        await tabbyPaymentCard.click();
-    } else if (await tabbyPaymentImage.isVisible().catch(() => false)) {
-        await tabbyPaymentImage.click();
-    } else {
-        const availableMethods = await page
-            .locator('input[name="payment[method]"]')
-            .evaluateAll((elements) =>
-                elements.map(
-                    (element) =>
-                        (element as HTMLInputElement).value || element.id || "",
-                ),
-            );
+    if (!(await tabbyPaymentOption.count())) {
+        const availableMethods = await paymentOptions.evaluateAll((elements) =>
+            elements.map((element) => element.id || ""),
+        );
 
         throw new Error(
             `Tabby payment option not found. Available methods: ${availableMethods.join(", ") || "none"}`,
         );
     }
 
+    const storePaymentMethod = page
+        .waitForResponse(
+            (response) =>
+                response
+                    .url()
+                    .includes("api/checkout/onepage/payment-methods") &&
+                response.request().method() === "POST",
+            { timeout: 60000 },
+        )
+        .catch(() => null);
+
+    await tabbyPaymentCard.click();
+
+    await expect(tabbyPaymentOption).toBeChecked({ timeout: 20000 });
+
+    const savedPaymentMethod = await storePaymentMethod;
+
+    if (savedPaymentMethod && !savedPaymentMethod.ok()) {
+        const body = await savedPaymentMethod.text().catch(() => "");
+
+        throw new Error(
+            `Selecting tabby was refused with HTTP ${savedPaymentMethod.status()}: ${body.slice(0, 500)}`,
+        );
+    }
+
+    await settle(page);
+
+    await expect
+        .poll(() => cartPaymentMethod(page), { timeout: 30000 })
+        .toBe("tabbypayment");
+
     const placeOrderButton = page.getByRole("button", { name: "Place Order" });
 
     await expect(placeOrderButton).toBeVisible({ timeout: 20000 });
 
+    const storeOrder = page
+        .waitForResponse(
+            (response) =>
+                response.url().includes("api/checkout/onepage/orders") &&
+                response.request().method() === "POST",
+            { timeout: 60000 },
+        )
+        .catch(() => null);
+
     await placeOrderButton.click();
+
+    const response = await storeOrder;
+
+    if (response && !response.ok()) {
+        const body = await response.text().catch(() => "");
+
+        throw new Error(
+            `Place Order was refused with HTTP ${response.status()}: ${body.slice(0, 500)}`,
+        );
+    }
 }

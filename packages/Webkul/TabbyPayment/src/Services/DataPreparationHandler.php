@@ -6,10 +6,30 @@ use Carbon\Carbon;
 use Webkul\Checkout\Facades\Cart;
 use Webkul\Customer\Repositories\CustomerRepository;
 use Webkul\Product\Repositories\ProductRepository;
+use Webkul\Sales\Models\Order;
 use Webkul\Sales\Repositories\OrderRepository;
 
 class DataPreparationHandler
 {
+    /**
+     * Status Tabby publishes for an order whose state it cannot be told.
+     */
+    public const STATUS_UNKNOWN = 'unknown';
+
+    /**
+     * Payment methods Tabby accepts on an order-history entry. The enum has
+     * these two values and nothing else, so every online method reports as a
+     * card payment.
+     */
+    public const METHOD_CARD = 'card';
+
+    public const METHOD_COD = 'cod';
+
+    /**
+     * Bagisto's cash-on-delivery method code.
+     */
+    public const CASH_ON_DELIVERY = 'cashondelivery';
+
     public function __construct(
         protected CustomerRepository $customerRepository,
         protected OrderRepository $orderRepository,
@@ -25,21 +45,47 @@ class DataPreparationHandler
     {
         $cart = Cart::getCart();
 
-        if ($cart->customer_id) {
-            $customer = $this->customerRepository->find($cart->customer_id);
-
-            return [
-                'email' => $customer->email,
-                'phone' => $customer->phone,
-                'name' => $customer->first_name . ' ' . $customer->last_name,
-            ];
-        }
+        $customer = $cart->customer_id
+            ? $this->customerRepository->find($cart->customer_id)
+            : null;
 
         return [
-            'email' => $cart->customer_email,
-            'phone' => '',
-            'name' => $cart->customer_first_name . ' ' . $cart->customer_last_name,
+            'email' => $customer?->email ?? $cart->customer_email,
+            'phone' => $this->resolvePhone([
+                $customer?->phone,
+                $cart->shipping_address?->phone,
+                $cart->billing_address?->phone,
+            ]),
+            'name' => $customer
+                ? $customer->first_name.' '.$customer->last_name
+                : $cart->customer_first_name.' '.$cart->customer_last_name,
         ];
+    }
+
+    /**
+     * First usable phone number out of the given candidates.
+     *
+     * @return string
+     */
+    private function resolvePhone(array $candidates)
+    {
+        foreach ($candidates as $candidate) {
+            $candidate = trim((string) $candidate);
+
+            if ($candidate === '') {
+                continue;
+            }
+
+            $digits = preg_replace('/\D/', '', $candidate);
+
+            if ($digits === '') {
+                continue;
+            }
+
+            return (str_starts_with($candidate, '+') ? '+' : '').$digits;
+        }
+
+        return '';
     }
 
     /**
@@ -55,7 +101,7 @@ class DataPreparationHandler
 
         return [
             'city' => $address->city ?? '',
-            'address' => $address->address1 ?? '',
+            'address' => $address->address ?? '',
             'zip' => $address->postcode ?? '',
         ];
     }
@@ -131,7 +177,17 @@ class DataPreparationHandler
             return $orderHistory;
         }
 
+        /**
+         * Both relations are read for every order below, so they are loaded
+         * with the orders rather than one query at a time — this runs on the
+         * way to the gateway, in front of the shopper.
+         *
+         * `addresses` covers both of them: `shipping_address` and
+         * `billing_address` are not relations, they filter the loaded
+         * `addresses` collection in memory.
+         */
         $orders = $this->orderRepository
+            ->with(['payment', 'addresses'])
             ->where('customer_id', $cart->customer_id)
             ->orderBy('created_at', 'desc')
             ->limit(10)
@@ -140,29 +196,53 @@ class DataPreparationHandler
         $customer = $this->customerRepository->find($cart->customer_id);
 
         foreach ($orders as $order) {
-            $orderData['purchased_at'] = Carbon::parse($order->created_at)->isoFormat('YYYY-MM-DDTHH:mm:ss[Z]');
+            /**
+             * Tabby requires an address on every entry, and a virtual or
+             * downloadable order has no shipping address. The billing address
+             * stands in for it: dropping the order instead would throw away the
+             * very history Tabby scores the shopper on, and cost approvals.
+             */
+            $address = $order->shipping_address ?? $order->billing_address;
 
-            $orderData['amount'] = $order->grand_total;
+            if (! $address) {
+                continue;
+            }
 
-            $orderData['payment_method'] = $order->payment->method_title;
+            $orderData = [
+                'purchased_at' => Carbon::parse($order->created_at)->isoFormat('YYYY-MM-DDTHH:mm:ss[Z]'),
 
-            $orderData['status'] = $this->tabbyOrderStatusMapping()[$order->status];
+                'amount' => $order->grand_total,
 
-            // Buyer information
-            $orderData['buyer']['phone'] = $customer->phone;
+                'status' => $this->tabbyOrderStatusMapping()[$order->status] ?? self::STATUS_UNKNOWN,
 
-            $orderData['buyer']['name'] = $customer->first_name . ' ' . $customer->last_name;
+                'buyer' => [
+                    'phone' => $this->resolvePhone([
+                        $customer->phone,
+                        $order->shipping_address?->phone,
+                        $order->billing_address?->phone,
+                    ]),
 
-            $orderData['buyer']['email'] = $customer->email;
+                    'name' => $customer->first_name.' '.$customer->last_name,
 
-            // Shipping information
-            $shippingAddress = $order->shipping_address;
+                    'email' => $customer->email,
+                ],
 
-            $orderData['shipping_address']['city'] = $shippingAddress->city;
+                'shipping_address' => [
+                    'city' => $address->city ?? '',
+                    'address' => $address->address ?? '',
+                    'zip' => $address->postcode ?? '',
+                ],
+            ];
 
-            $orderData['shipping_address']['address'] = $shippingAddress->address1;
-
-            $orderData['shipping_address']['zip'] = $shippingAddress->postcode;
+            /**
+             * Optional, and only two values are allowed, so an order with no
+             * payment record leaves it out rather than guessing.
+             */
+            if ($method = $order->payment?->method) {
+                $orderData['payment_method'] = $method === self::CASH_ON_DELIVERY
+                    ? self::METHOD_COD
+                    : self::METHOD_CARD;
+            }
 
             $orderHistory[] = $orderData;
         }
@@ -171,18 +251,22 @@ class DataPreparationHandler
     }
 
     /**
-     * Status mapping
+     * Order statuses Tabby accepts, keyed by Bagisto's own.
+     *
+     * Tabby scores the shopper on this history, so a status is mapped only
+     * where the two genuinely mean the same thing:
      *
      * @return array
      */
     private function tabbyOrderStatusMapping()
     {
         return [
-            'closed' => 'complete',
-            'canceled' => 'canceled',
-            'processing' => 'processing',
-            'completed' => 'complete',
-            'pending' => 'new',
+            Order::STATUS_PENDING => 'new',
+            Order::STATUS_PENDING_PAYMENT => 'new',
+            Order::STATUS_PROCESSING => 'processing',
+            Order::STATUS_COMPLETED => 'complete',
+            Order::STATUS_CLOSED => 'refunded',
+            Order::STATUS_CANCELED => 'canceled',
         ];
     }
 }
