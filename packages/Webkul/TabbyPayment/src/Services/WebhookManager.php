@@ -14,18 +14,19 @@ class WebhookManager
      */
     public const SIGNATURE_HEADER = 'X-Tabby-Webhook-Token';
 
+    /**
+     * Create a new manager instance.
+     *
+     * @return void
+     */
     public function __construct(
         protected Tabby $tabbyHelper,
         protected TabbyWebhookRepository $tabbyWebhookRepository,
     ) {}
 
     /**
-     * Register the webhook for the environment linked to the current secret
-     * key.
-     *
-     * Tabby chooses the environment from the key. A production key creates
-     * production webhooks, and a test key creates test webhooks. The request
-     * only accepts `url` and `header`.
+     * Register the webhook for the environment linked to the current secret key.
+     * Tabby chooses the environment from the key, and the request only accepts `url` and `header`.
      *
      * @return TabbyWebhook|null
      */
@@ -65,7 +66,6 @@ class WebhookManager
 
     /**
      * Drop the webhooks this store previously registered.
-     *
      *
      * @return void
      */

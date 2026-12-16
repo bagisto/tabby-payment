@@ -81,7 +81,7 @@ export const TABBY_ACCEPTED_CURRENCIES = ["AED", "SAR", "KWD"];
 
 function currencySwitcherToggle(page: Page) {
     return page
-        .locator('div[role="button"]')
+        .locator("button.cursor-pointer")
         .filter({ has: page.locator('span[role="presentation"]') })
         .filter({ hasText: /\b[A-Z]{3}\b/ })
         .first();
@@ -89,7 +89,7 @@ function currencySwitcherToggle(page: Page) {
 
 function currencySwitcherOption(page: Page, currencyCode: string) {
     return page
-        .locator("span.cursor-pointer")
+        .locator("button.w-full.cursor-pointer")
         .filter({ hasText: new RegExp(`\\b${currencyCode}\\b`) })
         .first();
 }
@@ -231,8 +231,9 @@ export async function selectSavedAddress(page: Page): Promise<void> {
 }
 
 export async function createSimpleProduct(adminPage) {
-    const name = `test-product-${Math.floor(Math.random() * 1000)}`;
-    const sku = `product-sku-${Math.floor(Math.random() * 1000)}`;
+    const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+    const name = `test-product-${unique}`;
+    const sku = `product-sku-${unique}`;
     const price = 20;
 
     await adminPage.goto("admin/catalog/products");
@@ -246,15 +247,15 @@ export async function createSimpleProduct(adminPage) {
     });
     await adminPage.fill('input[name="sku"]', sku);
 
-    const createModal = adminPage
-        .locator("div")
-        .filter({ hasText: /create new product/i })
-        .first();
-    await createModal
-        .getByRole("button", { name: /save product/i })
-        .first()
-        .click({ force: true });
-    await createModal.waitFor({ state: "hidden" });
+    await Promise.all([
+        adminPage.waitForURL("**/admin/catalog/products/edit/**", {
+            timeout: 60000,
+        }),
+        adminPage
+            .getByRole("button", { name: /save product/i })
+            .first()
+            .click({ force: true }),
+    ]);
 
     const nameInput = adminPage.locator('input[name="name"]').first();
     await nameInput.waitFor({ state: "visible", timeout: 30000 });

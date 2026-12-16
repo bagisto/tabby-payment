@@ -12,6 +12,10 @@ return [
                         'info' => 'El módulo de pago de Tabby permite a los clientes realizar compras y pagarlas en cuotas.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Monedas aceptadas',
+                            'accepted-currencies-info' => 'Agregar códigos de moneda separados por comas, por ejemplo, USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Tamaño recomendado: 55 x 45 píxeles.',
                             'title' => 'Título',
                             'description' => 'Descripción',
                             'public' => 'Clave Pública',

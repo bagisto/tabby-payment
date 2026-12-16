@@ -44,7 +44,6 @@ class Refund
         }
 
         try {
-
             $payment = $this->tabbyHelper->retrievePayment($paymentId);
 
             if ($this->tabbyHelper->isErrorResponse($payment)) {
@@ -61,7 +60,6 @@ class Refund
             $status = $payment['status'] ?? null;
 
             if ($status !== Tabby::STATUS_CLOSED) {
-
                 Log::error('Tabby refund skipped, payment is not CLOSED', [
                     'order_id' => $order->id,
                     'refund_id' => $refund->id,

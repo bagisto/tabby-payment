@@ -1,69 +1,33 @@
-# **CHANGELOG for v2.4.8**
+# CHANGELOG for v2.5.2.0
 
-### **v2.4.8 - Release**
+This changelog consists of the bug & security fixes and new features being included in the releases listed below.
 
-### **[Compatibility]**
+## **v2.5.2.0 (4th of December 2026)** - *Release*
 
-* The module is compatible with Bagisto v2.4.8
++ Added Buy Now support, so a Buy Now cart is paid for, returned to and turned into an order on its own without touching the shopper's basket.
 
-### **[New Features]**
++ Added the Swahili (sw) translation.
 
-* Added **Mock Mode**, a simulated Tabby gateway that stands in for the API and the hosted checkout page, so the whole payment journey can be tested without merchant credentials.
+! Fixed the success page accepting a payment that was not started from the shopper's own session.
 
-* Added **seven hosted-page scenarios** to Mock Mode — approve, approve then close the tab, notification never arrives, notification delivered twice, reject, cancel, and return to success without authorising — plus on-demand delivery of a late authorisation.
+! Fixed a payment being captured before checking that it matches the cart's total, currency and payment method.
 
-* Added **Mock Mode**, **Mock Rejection Reason** and **Mock Webhook Delivery** settings to the payment method configuration.
+! Fixed the notification endpoint accepting deliveries when no webhook token is registered.
 
-* Added **webhook authentication**. The store registers an `X-Tabby-Webhook-Token` header with Tabby and verifies it on every delivery.
+! Fixed the order being built in the browsing currency instead of the cart's currency.
 
-* Added a **`WebhookManager`** service owning webhook registration, rotation and removal, and a migration adding `header_title` and `header_value` to `tabby_webhooks`.
+! Fixed a captured payment being kept when its order could not be placed because of stock or a used-up coupon; the payment is now refunded.
 
-* Added **multi-currency support** for AED, SAR and KWD, with a new **Accepted Currencies** setting read the same way core reads PayPal's.
+! Fixed the notification capturing a payment for a cart that is out of stock or below the minimum order amount.
 
-* Added a **payment method logo** setting, so the checkout image can be replaced from the admin panel.
+! Fixed the order being built from a cart that changed after the payment was checked.
 
-* Added an **end-to-end Playwright suite** — 30 tests across 7 specs covering configuration, webhooks, the notification endpoint, the storefront widgets, checkout, every mock scenario, order placement and refunds. See `README.md`.
+! Fixed reloading the success page after the order was placed showing an error.
 
-* Added a copyable **CI workflow** at `tests/e2e-pw/.github/workflows/playwright.yml`.
+! Fixed webhooks registered before the signing token was added; `bagisto-tabby:install` now re-registers them, and `php artisan tabby:webhook` should be run after upgrading.
 
-### **[Enhancements]**
+! Fixed the order items sent to Tabby listing a configurable product twice and sending unformatted unit prices.
 
-* Added an **`OrderManager`** service shared by the success handler and the notification handler, so either can place the order and neither can place a second one, following core's `PhonePeController`.
+* Updated the module to be compatible with Bagisto v2.5.2.
 
-* Tabby's **payment id is now stored on the order** in `order_payment.additional` instead of on the transient cart, with a cart fallback so orders placed before this version can still be refunded.
-
-* **Amounts are now sent as strings**, formatted to the currency's own decimals — three for KWD, two otherwise.
-
-* The **buyer order history** sent to Tabby now eager-loads its relations, is bounded to the last ten orders, and maps Bagisto's order statuses onto Tabby's vocabulary.
-
-* The **webhooks datagrid** gained the `code` column and now renders translated *Test* / *Production* environment labels.
-
-* Renamed `Config/paymentmethods.php` to **`payment-methods.php`**, and consolidated the route files.
-
-* Removed the duplicate **`Config/bagisto-vite.php`** and the empty abstract **`Payment/Tabby.php`**.
-
-### **[Bug Fixes]**
-
-* Fixed the shopper being **charged with no order created** when Tabby approved and the tab was closed instead of returning to the store.
-
-* Fixed an **order being created even when Tabby declined** the payment.
-
-* Fixed the **notification endpoint acting on anything POSTed to it**, which allowed a forged request to capture money against another shopper's cart.
-
-* Fixed the **Tabby Webhook admin screen never loading**, as the controller returned the DataGrid object rather than a response.
-
-* Fixed the **street address being sent to Tabby empty**, after core renamed `addresses.address1` to `address`.
-
-* Fixed **`payment_method` violating its enum** on every order-history entry — Tabby accepts `card` or `cod`.
-
-* Fixed **captures and refunds being sent without `reference_id`**, which is what stops a retried delivery capturing or refunding twice.
-
-* Fixed API requests **authenticating with the wrong key**.
-
-* Fixed the **buyer order history breaking on orders with no shipping address**, such as fully virtual orders.
-
-* Fixed **`prepareInvoiceData()` being duplicated** across both controllers, with one copy returning `null` on failure.
-
-* Fixed **`Tabby::updateWebhook()`** referencing an undefined variable. The method had no callers and has been removed.
-
-* Fixed a **duplicate `price` key** in a Vue component's `data()`, which Vue 3 rejects.
+* Updated the Playwright suite for the searchable configuration selects.

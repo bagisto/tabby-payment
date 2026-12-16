@@ -12,6 +12,10 @@ return [
                         'info' => 'מודול התשלום של טאבי מאפשר ללקוחות לבצע רכישות ולשלם עליהן בתשלומים.',
 
                         'fields' => [
+                            'accepted-currencies' => 'מטבעות מקובלים',
+                            'accepted-currencies-info' => 'הוסף קודי מטבע מופרדים בפסיק, לדוגמה USD, INR, ...',
+                            'logo' => 'לוגו',
+                            'logo-information' => 'גודל מומלץ: 55 x 45 פיקסלים.',
                             'title' => 'כותרת',
                             'description' => 'תיאור',
                             'public' => 'מפתח ציבורי',

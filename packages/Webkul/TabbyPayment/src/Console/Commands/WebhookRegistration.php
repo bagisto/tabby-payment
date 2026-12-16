@@ -2,9 +2,13 @@
 
 namespace Webkul\TabbyPayment\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Webkul\TabbyPayment\Services\WebhookManager;
 
+#[Signature('tabby:webhook')]
+#[Description('Register the Tabby payment notification webhook for the current environment')]
 class WebhookRegistration extends Command
 {
     public function __construct(
@@ -14,23 +18,9 @@ class WebhookRegistration extends Command
     }
 
     /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'tabby:webhook';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Register the Tabby payment notification webhook for the current environment';
-
-    /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $webhook = $this->webhookManager->sync();
 

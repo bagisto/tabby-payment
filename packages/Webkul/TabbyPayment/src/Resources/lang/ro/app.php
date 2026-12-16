@@ -12,6 +12,10 @@ return [
                         'info' => 'Modulul de plată Tabby le permite clienților să facă achiziții și să le plătească în rate.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Accepted currencies',
+                            'accepted-currencies-info' => 'Add currency code comma separated e.g. USD,INR,...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Dimensiune recomandată: 55 x 45 pixeli.',
                             'title' => 'Titlu',
                             'description' => 'Descriere',
                             'public' => 'Cheie Publică',

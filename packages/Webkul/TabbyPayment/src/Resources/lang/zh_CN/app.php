@@ -12,6 +12,10 @@ return [
                         'info' => 'Tabby 支付模块让客户可以购买商品并分期付款。',
 
                         'fields' => [
+                            'accepted-currencies' => '接受的货币',
+                            'accepted-currencies-info' => '请以逗号分隔添加货币代码。例如：USD、INR、...',
+                            'logo' => '标志',
+                            'logo-information' => '建议尺寸：55 x 45 像素。',
                             'title' => '标题',
                             'description' => '描述',
                             'public' => '公钥',

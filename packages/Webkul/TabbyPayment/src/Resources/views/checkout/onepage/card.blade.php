@@ -11,7 +11,6 @@
     && $tabbyPublicKey
     && $tabbyMerchantCode
 )
-    <!-- Checkout Page Tabby Instalment Card -->
     <v-tabby-card
         :cart="cart"
         :selectedPaymentMethod="selectedPaymentMethod"
@@ -80,9 +79,6 @@
                         return (this.selectedPaymentMethod || this.cart?.payment_method) == 'tabbypayment';
                     },
 
-                    /**
-                     * Render the Tabby instalment card for the current cart total.
-                     */
                     initializationTabbyCard() {
                         if (! this.isTabbySelected || ! this.totalPrice) {
                             return;

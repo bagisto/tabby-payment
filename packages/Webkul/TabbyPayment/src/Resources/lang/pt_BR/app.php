@@ -12,6 +12,10 @@ return [
                         'info' => 'O módulo de pagamento Tabby permite que os clientes façam compras e paguem em parcelas.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Moedas Aceitas',
+                            'accepted-currencies-info' => 'Adicione os códigos de moeda separados por vírgula, por exemplo, USD, INR, ...',
+                            'logo' => 'Logotipo',
+                            'logo-information' => 'Tamanho recomendado: 55 x 45 pixels.',
                             'title' => 'Título',
                             'description' => 'Descrição',
                             'public' => 'Chave Pública',

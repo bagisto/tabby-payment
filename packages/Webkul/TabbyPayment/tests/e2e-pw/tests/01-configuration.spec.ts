@@ -3,6 +3,7 @@ import {
     TABBY_CURRENCIES,
     channelCurrencyCodes,
     configureTabbyPayment,
+    hasCurrency,
     openPaymentMethodsPage,
 } from "../utils/admin";
 
@@ -13,16 +14,20 @@ test.describe("Tabby Payment Configuration", () => {
         const enabled = await channelCurrencyCodes(adminPage);
 
         for (const currency of TABBY_CURRENCIES) {
-            expect(enabled).toContain(currency.name);
+            expect(hasCurrency(enabled, currency)).toBe(true);
         }
     });
 
     test("saves the tabby payment settings", async ({ adminPage }) => {
         await configureTabbyPayment(adminPage);
 
+        await openPaymentMethodsPage(adminPage);
+
         await expect(
-            adminPage.getByText(/configuration saved successfully/i).first(),
-        ).toBeVisible();
+            adminPage.locator(
+                'input[type="checkbox"][name="sales[payment_methods][tabbypayment][active]"]',
+            ),
+        ).toBeChecked();
     });
 
     test("keeps the saved settings on reload", async ({ adminPage }) => {
@@ -54,13 +59,13 @@ test.describe("Tabby Payment Configuration", () => {
 
         await expect(
             adminPage.locator(
-                'select[name="sales[payment_methods][tabbypayment][mock_webhook_delivery]"]',
+                'input[type="hidden"][name="sales[payment_methods][tabbypayment][mock_webhook_delivery]"]',
             ),
         ).toBeAttached();
 
         await expect(
             adminPage.locator(
-                'select[name="sales[payment_methods][tabbypayment][mock_rejection_reason]"]',
+                'input[type="hidden"][name="sales[payment_methods][tabbypayment][mock_rejection_reason]"]',
             ),
         ).toBeAttached();
     });

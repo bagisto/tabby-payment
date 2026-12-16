@@ -38,10 +38,6 @@
         ],
     ];
 
-    /**
-     * A payment only sits on Tabby's page until the shopper decides. Once it
-     * has, what matters is what the store did about it.
-     */
     $isPending = $payment['status'] === MockGatewayHandler::STATUS_CREATED;
 @endphp
 
@@ -50,7 +46,6 @@
     :has-feature="false"
     :has-footer="true"
 >
-    <!-- Page Title -->
     <x-slot:title>
         @lang('tabbypayment::app.shop.mock.title')
     </x-slot>
@@ -60,7 +55,6 @@
             class="mx-auto grid max-w-[720px] gap-5"
             id="tabby-mock-checkout"
         >
-            <!-- Simulation notice -->
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-5">
                 <p class="text-lg font-medium text-amber-900">
                     @lang('tabbypayment::app.shop.mock.heading')
@@ -71,7 +65,6 @@
                 </p>
             </div>
 
-            <!-- Tabby only notifies endpoints that were registered with it -->
             @if (! $hasWebhook)
                 <div
                     class="rounded-xl border border-red-300 bg-red-50 p-5"
@@ -83,7 +76,6 @@
                 </div>
             @endif
 
-            <!-- Payment being simulated -->
             <div class="grid gap-2.5 rounded-xl border border-zinc-200 p-5">
                 <div class="flex items-center justify-between gap-4">
                     <p class="text-sm text-zinc-500">
@@ -138,7 +130,6 @@
                 </div>
             </div>
 
-            <!-- Items exactly as they were prepared for Tabby -->
             @if (! empty($payment['order']['items']))
                 <div class="grid gap-2.5 rounded-xl border border-zinc-200 p-5">
                     @foreach ($payment['order']['items'] as $item)
@@ -164,7 +155,6 @@
                     @lang('tabbypayment::app.shop.mock.choose')
                 </p>
 
-                <!-- Scenarios -->
                 <div class="grid gap-2.5">
                     @foreach ($scenarios as $value => $scenario)
                         <x-shop::form
@@ -200,7 +190,6 @@
                     @endforeach
                 </div>
             @else
-                <!-- What the simulated gateway recorded -->
                 <div class="grid gap-2.5 rounded-xl border border-zinc-200 p-5">
                     <p class="font-medium">
                         @lang('tabbypayment::app.shop.mock.settled')
@@ -233,7 +222,6 @@
                     </div>
                 </div>
 
-                <!-- The late notification, delivered by hand -->
                 <x-shop::form
                     method="POST"
                     :action="route('shop.tabbypayment.mock.deliver')"

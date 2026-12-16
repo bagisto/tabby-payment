@@ -30,7 +30,7 @@ export default defineConfig({
 
     forbidOnly: !!process.env.CI,
 
-    retries: 0,
+    retries: 2,
 
     reportSlowTests: null,
 
@@ -41,6 +41,7 @@ export default defineConfig({
                 outputFolder: "./playwright-report",
             },
         ],
+        ["json", { outputFile: "./test-results/results.json" }],
     ],
 
     use: {

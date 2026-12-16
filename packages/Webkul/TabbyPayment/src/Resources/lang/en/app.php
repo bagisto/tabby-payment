@@ -12,6 +12,10 @@ return [
                         'info' => 'Tabby payment module enables customers to make purchases and pay for them in installments.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Accepted currencies',
+                            'accepted-currencies-info' => 'Add currency code comma separated e.g. USD,INR,...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Recommended size: 55 x 45 pixels.',
                             'title' => 'Title',
                             'description' => 'Description',
                             'public' => 'Public Key',

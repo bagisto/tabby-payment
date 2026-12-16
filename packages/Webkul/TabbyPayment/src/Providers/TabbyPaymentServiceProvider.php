@@ -10,10 +10,8 @@ class TabbyPaymentServiceProvider extends ServiceProvider
 {
     /**
      * Bootstrap services.
-     *
-     * @return void
      */
-    public function boot()
+    public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
 
@@ -34,10 +32,8 @@ class TabbyPaymentServiceProvider extends ServiceProvider
 
     /**
      * Register services.
-     *
-     * @return void
      */
-    public function register()
+    public function register(): void
     {
         $this->mergeConfigFrom(
             dirname(__DIR__).'/Config/payment-methods.php',
@@ -45,7 +41,7 @@ class TabbyPaymentServiceProvider extends ServiceProvider
         );
 
         $this->mergeConfigFrom(
-            dirname(__DIR__).'/Config/system.php',
+            dirname(__DIR__).'/Config/admin/system.php',
             'core'
         );
 
@@ -55,12 +51,12 @@ class TabbyPaymentServiceProvider extends ServiceProvider
         );
 
         $this->mergeConfigFrom(
-            dirname(__DIR__).'/Config/admin-menu.php',
+            dirname(__DIR__).'/Config/admin/menu.php',
             'menu.admin'
         );
 
         $this->mergeConfigFrom(
-            dirname(__DIR__).'/Config/acl.php',
+            dirname(__DIR__).'/Config/admin/acl.php',
             'acl'
         );
 

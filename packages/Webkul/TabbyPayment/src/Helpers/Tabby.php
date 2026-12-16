@@ -22,11 +22,7 @@ class Tabby
     public const STATUS_ERROR = 'error';
 
     /**
-     * Payment status required before Tabby will accept a refund.
-     *
-     * The retrieve endpoint reports statuses in upper case — `CREATED`,
-     * `AUTHORIZED`, `CLOSED`, `REJECTED`, `EXPIRED`. Webhook payloads use lower
-     * case for the same values, so never compare the two interchangeably.
+     * Payment status required before a refund; retrieve reports upper case, webhooks lower case.
      */
     public const STATUS_CLOSED = 'CLOSED';
 
@@ -35,6 +31,9 @@ class Tabby
      */
     public const THREE_DECIMAL_CURRENCY = 'KWD';
 
+    /**
+     * Create a new Tabby helper instance.
+     */
     public function __construct(
         protected DataPreparationHandler $dataPreparationHandler,
         protected MockGatewayHandler $mockGatewayHandler,
@@ -42,8 +41,7 @@ class Tabby
 
     /**
      * Cache store that outlives the request.
-     *
-     **/
+     */
     public static function cache(): Repository
     {
         $default = config('cache.default');
@@ -58,8 +56,7 @@ class Tabby
     /**
      * Whether the shopper's currency can be sent to Tabby.
      *
-     * Delegates so the accepted list has a single definition, on the payment
-     * method class, rather than one copy here and one in each Blade widget.
+     * Delegates to the payment method class so the accepted list has a single definition.
      *
      * @return bool
      */
@@ -69,8 +66,7 @@ class Tabby
     }
 
     /**
-     * Format an amount the way Tabby's API expects it — a string, with the
-     * number of decimals the currency uses.
+     * Format an amount as a string with the currency's decimals (three for KWD, else two).
      *
      * @param  float|string  $amount
      * @return string
@@ -88,7 +84,8 @@ class Tabby
     }
 
     /**
-     * Checkout process for tabby gateway
+     * Create a checkout session for the current cart in the cart's own currency.
+     * A Buy Now cart's token is carried on every merchant URL.
      *
      * @return array
      */
@@ -96,17 +93,15 @@ class Tabby
     {
         $cart = Cart::getCart();
 
-        $merchantSuccess = route('shop.tabbypayment.success');
+        $returnQuery = $cart->is_buy_now ? ['buy_now' => Cart::buyNowToken($cart->id)] : [];
 
-        $merchantCancel = route('shop.tabbypayment.cancel');
+        $merchantSuccess = route('shop.tabbypayment.success', $returnQuery);
 
-        $merchantFailure = route('shop.tabbypayment.failure');
+        $merchantCancel = route('shop.tabbypayment.cancel', $returnQuery);
 
-        /**
-         * Formatted against the same currency that is declared below, so the
-         * decimals in `amount` always match the currency in the payload.
-         */
-        $currency = core()->getCurrentCurrencyCode();
+        $merchantFailure = route('shop.tabbypayment.failure', $returnQuery);
+
+        $currency = $cart->cart_currency_code;
 
         $postData = [
             'payment' => [
@@ -129,10 +124,6 @@ class Tabby
             ],
         ];
 
-        /**
-         * Simulated after the payload is built, not before, so the whole
-         * data-preparation path is still exercised in mock mode.
-         */
         if ($this->isMockMode()) {
             return $this->mockGatewayHandler->checkout($postData, $this->getMockRejectionReason());
         }
@@ -147,10 +138,10 @@ class Tabby
     }
 
     /**
-     * Check the payment staus by using payment id
+     * Retrieve a payment by its id.
      *
      * @param  string  $paymentId
-     * @return Illuminate\Http\Client\Response
+     * @return array
      */
     public function retrievePayment($paymentId)
     {
@@ -168,11 +159,8 @@ class Tabby
     }
 
     /**
-     * Idempotency key for capturing the payment behind a cart.
-     *
-     * The browser return and the webhook both capture the same payment, so they
-     * have to present the *same* key or Tabby treats them as two captures. This
-     * is the single source of that value; never build it inline.
+     * Idempotency reference_id for capturing a cart's payment.
+     * The browser return and the webhook must send the same key, so build it only here.
      *
      * @param  int|string  $cartId
      * @return string
@@ -183,13 +171,8 @@ class Tabby
     }
 
     /**
-     * Send capture request to gateway
-     *
-     * Tabby requires `amount` and `reference_id`, and accepts captures on
-     * AUTHORIZED payments only. Capturing the full amount closes the payment.
-     *
-     * `amount` is passed through as Tabby reported it — re-rounding here would
-     * corrupt the three-decimal amounts the API uses for KWD.
+     * Send a capture request for an AUTHORIZED payment to the gateway.
+     * The amount is passed through unrounded so KWD keeps its three decimals.
      *
      * @param  string  $paymentId
      * @param  string  $amount
@@ -203,11 +186,6 @@ class Tabby
             'reference_id' => (string) $referenceId,
         ];
 
-        /**
-         * Simulated after the body is built, not before, so the payload the
-         * package would have put on the wire is the payload the simulator
-         * validates — a missing idempotency key has to fail in mock mode too.
-         */
         if ($this->isMockMode()) {
             return $this->mockGatewayHandler->capture($paymentId, $postData);
         }
@@ -222,9 +200,9 @@ class Tabby
     }
 
     /**
-     * Register webhook
+     * Register a webhook.
      *
-     * @return Illuminate\Http\Client\Response
+     * @return array
      */
     public function registerWebhook($data)
     {
@@ -246,10 +224,10 @@ class Tabby
     }
 
     /**
-     * Get webhook by id
+     * Get a webhook by id.
      *
      * @param  int  $id
-     * @return Illuminate\Http\Client\Response
+     * @return array
      */
     public function retrieveWebhook($id)
     {
@@ -271,10 +249,10 @@ class Tabby
     }
 
     /**
-     * Remove webhook by id
+     * Remove a webhook by id.
      *
      * @param  int  $id
-     * @return Illuminate\Http\Client\Response
+     * @return array
      */
     public function removeWebhook($id)
     {
@@ -296,9 +274,9 @@ class Tabby
     }
 
     /**
-     * Get all the registered webhook
+     * Get all registered webhooks.
      *
-     * @return Illuminate\Http\Client\Response
+     * @return array
      */
     public function webhooks()
     {
@@ -320,12 +298,8 @@ class Tabby
     }
 
     /**
-     * Process refund
-     *
-     * Tabby requires both `amount` and `reference_id`; `reason` is optional.
-     * `amount` is declared as a string, so it is formatted rather than sent as
-     * a raw float. `reference_id` is the idempotency key — replaying the same
-     * value returns the original refund instead of issuing a second one.
+     * Process a refund with the amount formatted as a string.
+     * The reference_id is the idempotency key, so replaying it returns the original refund.
      *
      * @param  string  $paymentId
      * @param  float|string  $amount
@@ -341,11 +315,6 @@ class Tabby
             'reason' => 'Refund amount',
         ];
 
-        /**
-         * Simulated after the body is built, for the same reason captures are:
-         * the amount formatting and the idempotency key are part of what needs
-         * testing, and a mock branch placed above them would skip both.
-         */
         if ($this->isMockMode()) {
             return $this->mockGatewayHandler->refund($paymentId, $postData);
         }
@@ -402,7 +371,7 @@ class Tabby
     }
 
     /**
-     * Get configuration details by field name
+     * Get configuration details by field name.
      *
      * @param  string  $field
      * @return array
@@ -413,10 +382,8 @@ class Tabby
     }
 
     /**
-     * Whether the gateway is being simulated locally instead of called.
-     *
-     * Mock mode is deliberately ignored while live mode is on, so a production
-     * store can never place an order against a payment that was never made.
+     * Whether the gateway is simulated locally instead of called.
+     * Mock mode is ignored while live mode is on, so production never uses a fake payment.
      *
      * @return bool
      */
@@ -449,7 +416,7 @@ class Tabby
     }
 
     /**
-     * Get secret key based on live_mode status
+     * Get the secret key based on live_mode status.
      *
      * @return string
      */
@@ -465,12 +432,8 @@ class Tabby
     }
 
     /**
-     * Language for the API `lang` field and the on-site messaging widgets.
-     *
-     * Tabby accepts Arabic or English only, so any other storefront locale has
-     * to fall back to English. Resolved from the database-backed current locale
-     * rather than `getRequestedLocaleCode()`, which reads the `locale` query
-     * parameter and is therefore caller-controlled.
+     * Language for the API `lang` field and widgets; Arabic or English only, defaulting to English.
+     * Uses the current locale, not the caller-controlled `locale` query parameter.
      *
      * @return string
      */
@@ -482,11 +445,8 @@ class Tabby
     }
 
     /**
-     * Get public key based on live_mode status
-     *
-     * Public because the shop-side promo and instalment-card widgets need it:
-     * Tabby's on-site messaging SDK requires `publicKey` alongside
-     * `merchantCode`. It is safe in page source — unlike the secret key.
+     * Get the public key based on live_mode status.
+     * Public because the on-site messaging widgets need it; unlike the secret it is safe in page source.
      *
      * @return string
      */
@@ -502,15 +462,8 @@ class Tabby
     }
 
     /**
-     * Price the instalment promo quotes on a product page.
-     *
-     * Tabby's snippet takes a single figure, so each product type has to be
-     * reduced to one: the display price for the types that have one outright,
-     * the sum of the default selections for a bundle, and the cheapest option
-     * for the types that are a choice between several.
-     *
-     * Any type not listed here — booking among them — has no single price to
-     * quote and returns zero, which the widget treats as nothing to show.
+     * Reduce a product to the single price the instalment promo quotes.
+     * Unlisted types, such as booking, return zero and the widget shows nothing.
      *
      * @param  Product  $product
      * @return float
@@ -580,7 +533,7 @@ class Tabby
     }
 
     /**
-     * Return request URL of Tabby
+     * Return the request URL of Tabby.
      *
      * @return string
      */
@@ -590,7 +543,7 @@ class Tabby
     }
 
     /**
-     * Return request URL for webhooks
+     * Return the request URL for webhooks.
      *
      * @return string
      */

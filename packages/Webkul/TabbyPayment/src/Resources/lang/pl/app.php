@@ -12,6 +12,10 @@ return [
                         'info' => 'Moduł płatności Tabby umożliwia klientom dokonywanie zakupów i opłacanie ich w ratach.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Akceptowane waluty',
+                            'accepted-currencies-info' => 'Dodaj kody walut oddzielone przecinkami, np. USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Zalecany rozmiar: 55 x 45 pikseli.',
                             'title' => 'Tytuł',
                             'description' => 'Opis',
                             'public' => 'Klucz publiczny',
