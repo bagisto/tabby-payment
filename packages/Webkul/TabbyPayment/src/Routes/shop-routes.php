@@ -5,7 +5,7 @@ use Webkul\TabbyPayment\Http\Controllers\MockCheckoutController;
 use Webkul\TabbyPayment\Http\Controllers\PaymentController;
 use Webkul\TabbyPayment\Http\Controllers\PaymentNotificationController;
 
-Route::group(['middleware' => ['web', 'currency', 'theme', 'locale']], function () {
+Route::group(['middleware' => ['web', 'currency', 'theme', 'locale', 'cart.buy_now']], function () {
     Route::controller(PaymentController::class)->prefix('tabbypayment')->group(function () {
         Route::get('redirect', 'redirect')->name('shop.tabbypayment.redirect');
 

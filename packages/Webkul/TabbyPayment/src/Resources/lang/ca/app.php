@@ -12,6 +12,10 @@ return [
                         'info' => 'El mòdul de pagament Tabby permet als clients fer compres i pagar-les a terminis.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Monedes acceptades',
+                            'accepted-currencies-info' => 'Afegeix codis de moneda separats per comes, per exemple, USD, INR, ...',
+                            'logo' => 'Logotip',
+                            'logo-information' => 'Mida recomanada: 55 x 45 píxels.',
                             'title' => 'Títol',
                             'description' => 'Descripció',
                             'public' => 'Clau Pública',

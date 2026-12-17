@@ -1,0 +1,28 @@
+{
+    "name": "webkul/laravel-tabby-payment",
+    "license": "MIT",
+    "description": "Tabby buy-now-pay-later payment gateway for Bagisto",
+    "authors": [
+        {
+            "name": "Webkul",
+            "email": "support@webkul.com"
+        }
+    ],
+    "require": {
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Webkul\\TabbyPayment\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Webkul\\TabbyPayment\\Providers\\TabbyPaymentServiceProvider"
+            ],
+            "aliases": {}
+        }
+    },
+    "minimum-stability": "dev"
+}

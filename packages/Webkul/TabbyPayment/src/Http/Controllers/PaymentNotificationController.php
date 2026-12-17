@@ -3,32 +3,30 @@
 namespace Webkul\TabbyPayment\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
-use Webkul\Checkout\Contracts\Cart;
+use Illuminate\Support\Facades\Log;
+use Webkul\Checkout\Contracts\Cart as CartContract;
+use Webkul\Checkout\Facades\Cart;
 use Webkul\Checkout\Repositories\CartRepository;
 use Webkul\TabbyPayment\Helpers\Tabby;
 use Webkul\TabbyPayment\Repositories\TabbyWebhookRepository;
+use Webkul\TabbyPayment\Services\CaptureManager;
 use Webkul\TabbyPayment\Services\OrderManager;
 
 class PaymentNotificationController extends Controller
 {
     /**
-     * Cache key prefix for the once-per-payment capture lock.
-     */
-    const CAPTURE_LOCK = 'tabby_capture_';
-
-    /**
-     * The notification this endpoint acts on.
-     *
-     * Webhook payloads report statuses in **lower case**; the API reports the
-     * same values in upper case. The two are never interchangeable.
+     * The notification status this endpoint acts on; webhooks report it in lower case, unlike the API.
      */
     const EVENT_AUTHORIZED = 'authorized';
 
     /**
-     * Statuses the API reports for a payment that has been paid for.
+     * Payment status the API reports once the shopper has authorised the payment.
      */
     const AUTHORIZED = 'AUTHORIZED';
 
+    /**
+     * Payment status the API reports once the payment is captured.
+     */
     const CLOSED = 'CLOSED';
 
     /**
@@ -41,6 +39,7 @@ class PaymentNotificationController extends Controller
         protected CartRepository $cartRepository,
         protected TabbyWebhookRepository $tabbyWebhookRepository,
         protected OrderManager $orderManager,
+        protected CaptureManager $captureManager,
     ) {}
 
     /**
@@ -71,7 +70,7 @@ class PaymentNotificationController extends Controller
     protected function receive()
     {
         if (! $this->isFromTabby()) {
-            \Log::warning('Tabby webhook: rejected a request that did not present the registered token', [
+            Log::warning('Tabby webhook: rejected a request that did not present the registered token', [
                 'ip' => request()->ip(),
             ]);
 
@@ -84,10 +83,7 @@ class PaymentNotificationController extends Controller
     }
 
     /**
-     * Whether the request carries the token this store registered with Tabby.
-     *
-     * Tabby signs deliveries with a header the merchant chooses at registration
-     * and nothing else — there is no signature scheme to verify.
+     * Whether the request carries the header token this store registered with Tabby; with none registered, nothing passes.
      *
      * @return bool
      */
@@ -97,9 +93,9 @@ class PaymentNotificationController extends Controller
             ->filter(fn ($webhook) => ! empty($webhook->header_title) && ! empty($webhook->header_value));
 
         if ($registered->isEmpty()) {
-            \Log::warning('Tabby webhook: no registered token to check against. Re-generate the webhook from the admin panel to turn authentication on.');
+            Log::warning('Tabby webhook: no registered token to check against. Re-generate the webhook from the admin panel to accept notifications.');
 
-            return true;
+            return false;
         }
 
         foreach ($registered as $webhook) {
@@ -117,12 +113,7 @@ class PaymentNotificationController extends Controller
     }
 
     /**
-     * Handle a notification from the gateway.
-     *
-     * Takes the decoded payload rather than reading the request, so the
-     * handling is separate from the transport that delivered it — which is what
-     * lets the simulated gateway deliver a notification in mock mode without an
-     * HTTP round trip.
+     * Handle a decoded notification payload, so the simulated gateway can deliver one without an HTTP round trip.
      *
      * @param  array  $gatewayResponse
      * @return JsonResponse
@@ -136,7 +127,7 @@ class PaymentNotificationController extends Controller
         $paymentId = $gatewayResponse['id'] ?? null;
 
         if (! $paymentId) {
-            \Log::error('Tabby webhook: the notification carried no payment id');
+            Log::error('Tabby webhook: the notification carried no payment id');
 
             return $this->acknowledge();
         }
@@ -151,14 +142,26 @@ class PaymentNotificationController extends Controller
 
         $cart = $this->findCart($cartId, $paymentId);
 
-        if (! $cart) {
+        if (
+            ! $cart
+            || $this->orderManager->existingOrder($cart)
+        ) {
+            return $this->acknowledge();
+        }
+
+        if (! $this->cartSettledBy($cart, $payment)) {
+            Log::error('Tabby webhook: the payment does not settle its cart, it was not captured', [
+                'payment_id' => $paymentId,
+                'cart_id' => $cartId,
+            ]);
+
             return $this->acknowledge();
         }
 
         $status = $payment['status'];
 
         if ($status === self::AUTHORIZED) {
-            if (! $this->capture($paymentId, $payment['amount'], $cartId)) {
+            if (! $this->captureManager->capture($paymentId, $cartId)) {
                 return $this->acknowledge();
             }
 
@@ -171,17 +174,13 @@ class PaymentNotificationController extends Controller
 
         $cart->save();
 
-        $this->placeOrder($cart, $paymentId, $status);
+        $this->placeOrder($cart, $paymentId, $status, $payment);
 
         return $this->acknowledge();
     }
 
     /**
-     * Ask Tabby about the payment the notification names, and hand it back only
-     * if Tabby itself reports it as paid for.
-     *
-     * The notification is never trusted on its own — whatever reached this
-     * endpoint is confirmed against the API before any money is taken.
+     * Confirm the payment the notification names with Tabby's API, handing it back only when Tabby reports it as paid for.
      *
      * @param  string  $paymentId
      * @return array|null
@@ -191,7 +190,7 @@ class PaymentNotificationController extends Controller
         $payment = $this->tabbyHelper->retrievePayment($paymentId);
 
         if ($this->tabbyHelper->isErrorResponse($payment)) {
-            \Log::error('Tabby webhook: the payment could not be confirmed with Tabby', [
+            Log::error('Tabby webhook: the payment could not be confirmed with Tabby', [
                 'payment_id' => $paymentId,
                 'response' => $payment,
             ]);
@@ -202,7 +201,7 @@ class PaymentNotificationController extends Controller
         $status = $payment['status'] ?? null;
 
         if (! in_array($status, [self::AUTHORIZED, self::CLOSED], true)) {
-            \Log::warning('Tabby webhook: ignored, Tabby does not report this payment as paid for', [
+            Log::warning('Tabby webhook: ignored, Tabby does not report this payment as paid for', [
                 'payment_id' => $paymentId,
                 'status' => $status,
             ]);
@@ -218,14 +217,14 @@ class PaymentNotificationController extends Controller
      *
      * @param  int|string|null  $cartId
      * @param  string  $paymentId
-     * @return Cart|null
+     * @return CartContract|null
      */
     protected function findCart($cartId, $paymentId)
     {
         $cart = $cartId ? $this->cartRepository->find($cartId) : null;
 
         if (! $cart) {
-            \Log::error('Tabby webhook: no cart for the reference Tabby reported', [
+            Log::error('Tabby webhook: no cart for the reference Tabby reported', [
                 'payment_id' => $paymentId,
                 'cart_id' => $cartId,
             ]);
@@ -237,71 +236,40 @@ class PaymentNotificationController extends Controller
     }
 
     /**
-     * Take the money for an authorised payment, once and only once.
+     * Whether the cart can still be ordered and the payment settles it, checked on freshly collected totals.
      *
-     * The lock is claimed before the call and released only if it fails, so a
-     * retried delivery cannot capture a second time. `reference_id` makes the
-     * capture idempotent on Tabby's side as well.
-     *
-     * @param  string  $paymentId
-     * @param  mixed  $amount
-     * @param  int|string  $cartId
-     * @return bool whether the payment is now captured
+     * @param  CartContract  $cart
+     * @param  array  $payment
      */
-    protected function capture($paymentId, $amount, $cartId)
+    protected function cartSettledBy($cart, $payment): bool
     {
-        $lock = self::CAPTURE_LOCK.$paymentId;
-
-        if (! Tabby::cache()->add($lock, 1, now()->addDay())) {
-            \Log::info('Tabby webhook: duplicate authorisation ignored', ['payment_id' => $paymentId]);
-
+        if (! $this->orderManager->isOrderable($cart)) {
             return false;
         }
 
-        $capture = $this->tabbyHelper->capturePayment(
-            $paymentId,
-            $amount,
-            $this->tabbyHelper->captureReference($cartId)
-        );
+        $cart = $this->orderManager->prepareCart($cart);
 
-        if ($this->tabbyHelper->isErrorResponse($capture)) {
-            Tabby::cache()->forget($lock);
-
-            \Log::error('Tabby capture failed on webhook', [
-                'payment_id' => $paymentId,
-                'cart_id' => $cartId,
-                'response' => $capture,
-            ]);
-
-            return false;
-        }
-
-        \Log::info('Capture confirmed', ['payment_id' => $paymentId]);
-
-        return true;
+        return $cart
+            && ! Cart::hasError()
+            && $this->orderManager->paymentSettlesCart($payment, $cart);
     }
 
     /**
-     * Place the order for a payment that has been captured.
+     * Place the order for a captured payment, so a shopper who never returns is not left charged with no order.
      *
-     * The shopper may never come back — Tabby lists closing the tab on their
-     * page as a required test case, and the payment is captured either way.
-     * Placing the order here is what stops that from leaving a charged customer
-     * with nothing. If the browser already got back, this hands over the order
-     * it placed rather than making a second one.
-     *
-     * @param  Cart  $cart
+     * @param  CartContract  $cart
      * @param  string  $paymentId
      * @param  string  $status
+     * @param  array  $payment
      * @return void
      */
-    protected function placeOrder($cart, $paymentId, $status)
+    protected function placeOrder($cart, $paymentId, $status, $payment)
     {
-        if ($this->orderManager->place($cart, $paymentId, $status)) {
+        if ($this->orderManager->place($cart, $paymentId, $status, $payment)) {
             return;
         }
 
-        \Log::error('Tabby webhook: the payment is captured but no order could be placed', [
+        Log::error('Tabby webhook: the payment is captured but no order could be placed', [
             'payment_id' => $paymentId,
             'cart_id' => $cart->id,
         ]);

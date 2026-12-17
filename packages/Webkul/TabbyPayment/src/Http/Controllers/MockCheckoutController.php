@@ -8,12 +8,6 @@ use Webkul\TabbyPayment\Helpers\Tabby;
 use Webkul\TabbyPayment\Services\MockGatewayHandler;
 use Webkul\TabbyPayment\Services\MockWebhookDispatcher;
 
-/**
- * Stands in for Tabby's hosted checkout page while mock mode is on.
- *
- * Every action 404s unless mock mode is on, so nothing here is reachable on a
- * live store.
- */
 class MockCheckoutController extends Controller
 {
     /**
@@ -29,6 +23,7 @@ class MockCheckoutController extends Controller
 
     /**
      * Show the simulated hosted checkout page.
+     * A store with no registered webhook is warned, as Tabby only notifies registered endpoints.
      *
      * @return View|RedirectResponse
      */
@@ -47,17 +42,13 @@ class MockCheckoutController extends Controller
         return view('tabbypayment::checkout.mock.index', [
             'payment' => $record['payment'],
 
-            /**
-             * Tabby notifies the endpoints a merchant registered and nothing
-             * else, so a store that never registered one has to be told, or the
-             * whole capture path silently does not happen.
-             */
             'hasWebhook' => (bool) $this->mockGatewayHandler->webhooks(),
         ]);
     }
 
     /**
      * Apply the chosen scenario and return the shopper the way Tabby would.
+     * No merchant URL means the shopper closed Tabby's page, so the webhook-only state is kept.
      *
      * @return RedirectResponse
      */
@@ -85,12 +76,6 @@ class MockCheckoutController extends Controller
             MockGatewayHandler::OUTCOMES[$outcome]['return']
         );
 
-        /**
-         * No merchant URL means the shopper never came back — the tab was
-         * closed on Tabby's page. The notification has already gone out, so the
-         * store is left in whatever state the webhook alone put it in, which is
-         * the state worth inspecting.
-         */
         if (! $redirectUrl) {
             session()->flash('success', trans('tabbypayment::app.shop.mock.tab-closed-done'));
 
@@ -103,12 +88,7 @@ class MockCheckoutController extends Controller
     }
 
     /**
-     * Deliver the authorization notification on demand.
-     *
-     * Tabby's deliveries are asynchronous and unordered, so an authorization
-     * can reach the store after the shopper is already back on the success
-     * page. Sending it from here reproduces that ordering, which is the case
-     * the capture idempotency key exists for.
+     * Deliver the authorization notification on demand, reproducing a delivery that arrives after the shopper returns.
      *
      * @return RedirectResponse
      */

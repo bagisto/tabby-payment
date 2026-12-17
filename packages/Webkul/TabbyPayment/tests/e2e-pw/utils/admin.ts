@@ -49,10 +49,17 @@ export async function configureTabbyPayment(adminPage: Page) {
     await fillField(adminPage, "test_public", tabbyConfig.testPublicKey);
     await fillField(adminPage, "test_secret", tabbyConfig.testSecretKey);
 
-    await selectIfPresent(adminPage, "mock_webhook_delivery", "inline");
-    await selectIfPresent(adminPage, "mock_rejection_reason", "none");
+    await selectField(adminPage, "mock_webhook_delivery", "inline");
+    await selectField(adminPage, "mock_rejection_reason", "none");
 
-    await adminPage.getByRole("button", { name: "Save Configuration" }).click();
+    await Promise.all([
+        adminPage.waitForResponse(
+            (response) =>
+                response.request().method() === "POST" &&
+                response.url().includes("admin/configuration"),
+        ),
+        adminPage.getByRole("button", { name: "Save Configuration" }).click(),
+    ]);
 }
 
 async function fillField(adminPage: Page, field: string, value: string) {
@@ -71,7 +78,7 @@ async function enableToggle(adminPage: Page, field: string) {
     const name = `sales[payment_methods][tabbypayment][${field}]`;
 
     const checkbox = adminPage.locator(
-        `input[type="checkbox"][name="${name}"]`
+        `input[type="checkbox"][name="${name}"]`,
     );
 
     await checkbox.waitFor({ state: "attached", timeout: 30000 });
@@ -85,25 +92,30 @@ async function enableToggle(adminPage: Page, field: string) {
     await expect(checkbox).toBeChecked({ timeout: 10000 });
 }
 
-async function selectIfPresent(
-    adminPage: Page,
-    field: string,
-    value: string
-) {
-    const select = adminPage.locator(
-        `select[name="sales[payment_methods][tabbypayment][${field}]"]`
-    );
+async function selectField(adminPage: Page, field: string, value: string) {
+    const name = `sales[payment_methods][tabbypayment][${field}]`;
 
-    if (!(await select.count())) {
-        return;
+    const input = adminPage.locator(`input[type="hidden"][name="${name}"]`);
+
+    await input.waitFor({ state: "attached", timeout: 20000 });
+
+    if ((await input.inputValue()) !== value) {
+        await adminPage.locator(`[role="combobox"][name="${name}"]`).click();
+
+        await adminPage
+            .locator(
+                `[role="listbox"][id="${name}-options"] [role="option"][data-value="${value}"]`,
+            )
+            .click();
     }
 
-    await select.selectOption(value).catch(() => null);
+    await expect(input).toHaveValue(value);
 }
 
 export type TestCurrency = {
     code: string;
     name: string;
+    aliases: string[];
     symbol: string;
     decimal: string;
     rate: string;
@@ -113,6 +125,7 @@ export const TABBY_CURRENCIES: TestCurrency[] = [
     {
         code: "AED",
         name: "UAE Dirham",
+        aliases: ["United Arab Emirates Dirham"],
         symbol: "د.إ",
         decimal: "2",
         rate: "3.67",
@@ -120,6 +133,7 @@ export const TABBY_CURRENCIES: TestCurrency[] = [
     {
         code: "SAR",
         name: "Saudi Riyal",
+        aliases: [],
         symbol: "﷼",
         decimal: "2",
         rate: "3.75",
@@ -127,18 +141,33 @@ export const TABBY_CURRENCIES: TestCurrency[] = [
     {
         code: "KWD",
         name: "Kuwaiti Dinar",
+        aliases: [],
         symbol: "د.ك",
         decimal: "3",
         rate: "0.31",
     },
 ];
 
+export function currencyNamePattern(currency: TestCurrency): RegExp {
+    const names = [currency.name, ...currency.aliases].map((name) =>
+        name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    );
+
+    return new RegExp(`^\\s*(${names.join("|")})\\s*$`);
+}
+
+export function hasCurrency(names: string[], currency: TestCurrency): boolean {
+    const pattern = currencyNamePattern(currency);
+
+    return names.some((name) => pattern.test(name));
+}
+
 export const CURRENCIES_PAGE = "admin/settings/currencies";
 export const EXCHANGE_RATES_PAGE = "admin/settings/exchange-rates";
 export const CHANNELS_PAGE = "admin/settings/channels";
 
-async function gridContains(adminPage: Page, text: string) {
-    const row = adminPage.locator(".row").filter({ hasText: text });
+async function gridContains(adminPage: Page, text: string | RegExp) {
+    const row = adminPage.locator(".row p").filter({ hasText: text });
 
     await adminPage
         .locator(".row .shimmer")
@@ -160,7 +189,9 @@ export async function createCurrency(
 ): Promise<void> {
     await adminPage.goto(CURRENCIES_PAGE, { waitUntil: "domcontentloaded" });
 
-    if (await gridContains(adminPage, currency.name)) {
+    if (
+        await gridContains(adminPage, new RegExp(`^\\s*${currency.code}\\s*$`))
+    ) {
         return;
     }
 
@@ -184,9 +215,7 @@ export async function createCurrency(
     await form.locator('input[name="decimal"]').fill(currency.decimal);
     await form.locator('input[name="group_separator"]').fill(",");
     await form.locator('input[name="decimal_separator"]').fill(".");
-    await form
-        .locator('select[name="currency_position"]')
-        .selectOption("left");
+    await form.locator('select[name="currency_position"]').selectOption("left");
 
     await adminPage.getByRole("button", { name: "Save Currency" }).click();
 
@@ -203,7 +232,7 @@ export async function createExchangeRate(
         waitUntil: "domcontentloaded",
     });
 
-    if (await gridContains(adminPage, currency.name)) {
+    if (await gridContains(adminPage, currencyNamePattern(currency))) {
         return;
     }
 
@@ -215,7 +244,13 @@ export async function createExchangeRate(
     const target = adminPage.locator('select[name="target_currency"]');
 
     await target.waitFor({ state: "visible", timeout: 30000 });
-    await target.selectOption({ label: currency.name });
+
+    const option = target
+        .locator("option")
+        .filter({ hasText: currencyNamePattern(currency) })
+        .first();
+
+    await target.selectOption((await option.getAttribute("value")) as string);
 
     await adminPage.locator('input[name="rate"]').fill(currency.rate);
 
@@ -227,17 +262,27 @@ export async function createExchangeRate(
 }
 
 export async function openChannelEditPage(adminPage: Page): Promise<void> {
-    await adminPage.goto(CHANNELS_PAGE, { waitUntil: "domcontentloaded" });
+    await Promise.all([
+        adminPage.waitForResponse(
+            (response) =>
+                response.url().includes(CHANNELS_PAGE) &&
+                response.request().headers()["x-requested-with"] ===
+                    "XMLHttpRequest",
+            { timeout: 30000 },
+        ),
+        adminPage.goto(CHANNELS_PAGE, { waitUntil: "domcontentloaded" }),
+    ]);
 
-    const edit = adminPage.locator("span.icon-edit").first();
+    const edit = adminPage.locator("p.place-self-end span.icon-edit").first();
 
     await edit.waitFor({ state: "visible", timeout: 30000 });
 
-    await edit.click();
-
-    await adminPage.waitForURL("**/admin/settings/channels/edit/**", {
-        timeout: 30000,
-    });
+    await Promise.all([
+        adminPage.waitForURL("**/admin/settings/channels/edit/**", {
+            timeout: 30000,
+        }),
+        edit.click(),
+    ]);
 
     await adminPage
         .locator('input[type="checkbox"][name="currencies[]"]')
@@ -254,7 +299,7 @@ export async function enableChannelCurrencies(
     for (const currency of currencies) {
         const label = adminPage
             .locator('label[for^="currencies_"]')
-            .filter({ hasText: new RegExp(`^\\s*${currency.name}\\s*$`) })
+            .filter({ hasText: currencyNamePattern(currency) })
             .first();
 
         await label.waitFor({ state: "visible", timeout: 30000 });

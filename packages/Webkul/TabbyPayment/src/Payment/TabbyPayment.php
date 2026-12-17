@@ -9,25 +9,21 @@ class TabbyPayment extends Payment
 {
     /**
      * Currencies Tabby's checkout API accepts.
-     *
-     * The `currency` field on "create a session" is an enum of exactly these
-     * three (https://docs.tabby.ai/api-reference/checkout/create-a-session).
-     * Tabby's marketing pages also name Bahrain and Qatar, but BHD and QAR are
-     * not in the API enum, so a session created with them would be rejected.
+     * BHD and QAR are not in the API enum, so a session created with them would be rejected.
      *
      * @var string[]
      */
     public const SUPPORTED_CURRENCIES = ['AED', 'SAR', 'KWD'];
 
     /**
-     * Payment method code
+     * Payment method code.
      *
      * @var string
      */
     protected $code = 'tabbypayment';
 
     /**
-     * Return payment redirect url
+     * Return payment redirect url.
      *
      * @return string
      */
@@ -38,11 +34,7 @@ class TabbyPayment extends Payment
 
     /**
      * Currencies this store offers Tabby in.
-     *
-     * Read from the `accepted_currencies` setting the same way core reads
-     * PayPal's — a comma separated list — then intersected with what the API
-     * actually accepts, so a typo in the admin field can never offer a shopper
-     * a currency Tabby would refuse.
+     * The `accepted_currencies` list is intersected with the supported ones, so a typo is never offered.
      *
      * @return string[]
      */
@@ -71,7 +63,7 @@ class TabbyPayment extends Payment
     }
 
     /**
-     * Checks if payment method is available
+     * Checks if payment method is available.
      *
      * @return array
      */

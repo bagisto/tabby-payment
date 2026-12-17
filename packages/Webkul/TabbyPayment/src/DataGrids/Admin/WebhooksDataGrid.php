@@ -9,11 +9,7 @@ use Webkul\DataGrid\DataGrid;
 class WebhooksDataGrid extends DataGrid
 {
     /**
-     * Primary column.
-     *
-     * The base class defaults to `id`, which this grid does not select. It is
-     * also what the grid sorts by and what the front end keys each row on, so
-     * it has to name a column that is actually in the result set.
+     * Primary column, which must be selected here as the base class defaults to `id`.
      *
      * @var string
      */

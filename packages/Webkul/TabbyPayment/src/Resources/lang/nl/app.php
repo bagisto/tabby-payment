@@ -12,6 +12,10 @@ return [
                         'info' => 'De Tabby-betaalmodule stelt klanten in staat aankopen te doen en deze in termijnen te betalen.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Geaccepteerde valuta\'s',
+                            'accepted-currencies-info' => 'Voeg valutacodes toe gescheiden door komma\'s bijv. USD,EUR,...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Aanbevolen formaat: 55 x 45 pixels.',
                             'title' => 'Titel',
                             'description' => 'Omschrijving',
                             'public' => 'Publieke Sleutel',

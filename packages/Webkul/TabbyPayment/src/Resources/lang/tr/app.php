@@ -12,6 +12,10 @@ return [
                         'info' => 'Tabby ödeme modülü müşterilerin alışveriş yapmasına ve bedelini taksitle ödemesine olanak tanır.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Kabul Edilen Para Birimleri',
+                            'accepted-currencies-info' => 'Para birimi kodunu virgülle ayırarak ekleyin, örn. USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Önerilen boyut: 55 x 45 piksel.',
                             'title' => 'Başlık',
                             'description' => 'Açıklama',
                             'public' => 'Açık Anahtar',

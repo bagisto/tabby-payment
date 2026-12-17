@@ -13,7 +13,6 @@
     && $tabbyPublicKey
     && $tabbyMerchantCode
 )
-    <!-- Product Page Tabby Promo -->
     <v-tabby-promotion :price="{{ $price }}"></v-tabby-promotion>
 
     @pushOnce('scripts')

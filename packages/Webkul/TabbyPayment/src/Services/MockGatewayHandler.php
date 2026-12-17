@@ -18,8 +18,8 @@ class MockGatewayHandler
     public const WEBHOOK_CACHE_KEY = 'tabby_mock_webhooks';
 
     /**
-     * How long a simulated payment stays retrievable, in minutes. Long enough
-     * to place an order today and refund it from the admin panel next week.
+     * How long a simulated payment stays retrievable, in minutes.
+     * Long enough to place an order today and refund it from the admin next week.
      */
     public const RETENTION_MINUTES = 43200;
 
@@ -78,15 +78,8 @@ class MockGatewayHandler
     ];
 
     /**
-     * Outcomes the mock hosted page offers.
-     *
-     * `status`   the status the payment is left in;
-     * `webhooks` how many times the resulting event is delivered — 0 stands for
-     *            a webhook that is lost or has not arrived yet, 2 for Tabby's
-     *            documented "the same event may occasionally be delivered
-     *            twice";
-     * `return`   the merchant URL the shopper comes back through, or null for
-     *            a shopper who never comes back at all.
+     * Outcomes the mock hosted page offers: the resulting `status`, how many `webhooks` are delivered
+     * (0 lost, 2 duplicated) and the `return` merchant URL the shopper comes back through, or null.
      */
     public const OUTCOME_APPROVE = 'approve';
 
@@ -154,11 +147,8 @@ class MockGatewayHandler
     ];
 
     /**
-     * Simulated response of `POST /api/v2/checkout`.
-     *
-     * Mirrors Tabby's CheckoutSession. When a rejection reason is configured
-     * the session comes back exactly as a real refusal does: status `rejected`,
-     * no available product, and the reason on the installments product.
+     * Simulated response of `POST /api/v2/checkout`, mirroring Tabby's CheckoutSession.
+     * A refused session is not stored, as it never sends the shopper anywhere.
      *
      * @param  array  $postData  the payload that would have been sent to Tabby
      */
@@ -203,10 +193,6 @@ class MockGatewayHandler
             ],
         ];
 
-        /**
-         * A refused session never sends anybody anywhere, so there is nothing
-         * worth remembering about it.
-         */
         if ($isApproved) {
             $this->store($payment, $session['merchant_urls']);
         }
@@ -284,8 +270,7 @@ class MockGatewayHandler
     /**
      * Simulated response of `POST /api/v2/payments/{id}/refunds`.
      *
-     * Tabby refunds CLOSED payments only, and dedupes on `reference_id` the
-     * same way captures do.
+     * Tabby refunds CLOSED payments only, and dedupes on `reference_id` as captures do.
      *
      * @param  array  $postData  the request body that would have been sent
      */
@@ -378,10 +363,7 @@ class MockGatewayHandler
 
     /**
      * Simulated response of `POST /api/v1/webhooks`.
-     *
-     * The environment is not taken from the request: Tabby derives it from the
-     * secret key, and a simulated gateway is only ever reachable while live
-     * mode is off, so every simulated webhook is a test webhook.
+     * Every simulated webhook is a test webhook, as Tabby derives the environment from the secret key.
      */
     public function registerWebhook(array $data): array
     {
@@ -470,10 +452,7 @@ class MockGatewayHandler
 
     /**
      * Hand the resulting event to the dispatcher.
-     *
-     * Resolved on demand rather than injected: the dispatcher reads simulated
-     * payments back out of this class, and constructor injection in both
-     * directions would be a cycle the container cannot build.
+     * Resolved on demand, as injecting it both ways would be a cycle the container cannot build.
      */
     protected function raise(array $payment, string $event, int $times = 1): void
     {
@@ -599,12 +578,8 @@ class MockGatewayHandler
     }
 
     /**
-     * Amounts are strings in Tabby's API, with two decimals for AED and SAR and
-     * three for KWD.
-     *
-     * A string is echoed back untouched, exactly as Tabby stores what it was
-     * sent — reformatting here would paper over a caller that sends a raw float
-     * or the wrong number of decimals.
+     * Amounts are strings in Tabby's API, with two decimals for AED and SAR and three for KWD.
+     * A string is echoed back untouched, so a caller sending the wrong format is not masked.
      */
     protected function amount($amount): string
     {

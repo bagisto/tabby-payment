@@ -2,41 +2,26 @@
 
 namespace Webkul\TabbyPayment\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Webkul\TabbyPayment\Repositories\TabbyWebhookRepository;
 
+#[Signature('bagisto-tabby:install')]
+#[Description('Installing Bagisto Tabby Payment Extension')]
 class Install extends Command
 {
     /**
-     * Holds the execution signature of the command needed
-     * to be executed for generating super user
+     * Run the migrations, re-register token-less webhooks, publish the package files and clear the caches.
      */
-    protected $signature = 'bagisto-tabby:install';
-
-    /**
-     * Will inhibit the description related to this
-     * command's role
-     */
-    protected $description = 'Installing Bagisto Tabby Payment Extension';
-
-    public function __construct()
+    public function handle(): void
     {
-        parent::__construct();
-    }
-
-    /**
-     * Does the all sought of lifting required to be performed for
-     * generating a super user
-     */
-    public function handle()
-    {
-        // Step 1 : Migrate tables
         $this->warn('Step: Migrating tables into database...');
-        $this->call('migrate', [
-            '--path' => 'packages/Webkul/TabbyPayment/src/Database/Migrations',
-        ]);
+        $this->call('migrate');
         $this->info('Migration completed.');
 
-        // Step 2: Publish config/files
+        $this->registerTokenlessWebhooks();
+
         $this->warn('Step: Publishing Tabby provider files...');
         $this->call('vendor:publish', [
             '--provider' => 'Webkul\TabbyPayment\Providers\TabbyPaymentServiceProvider',
@@ -44,7 +29,6 @@ class Install extends Command
         ]);
         $this->info('Provider published.');
 
-        // Step 3: Clear cache
         $this->warn('Step: Clearing cache...');
         $this->call('optimize:clear');
         $this->info('Cache cleared.');
@@ -53,5 +37,21 @@ class Install extends Command
         $this->info('Congratulations!');
         $this->info('Bagisto Tabby Payment installed successfully.');
         $this->info('Next: add your Tabby keys under Configure -> Sales -> Payment Methods, then run `php artisan tabby:webhook` to register the notification webhook.');
+    }
+
+    /**
+     * Re-register webhooks saved before the header token existed, since the notification endpoint now refuses them.
+     */
+    protected function registerTokenlessWebhooks(): void
+    {
+        $tokenless = app(TabbyWebhookRepository::class)->get()
+            ->filter(fn ($webhook) => empty($webhook->header_title) || empty($webhook->header_value));
+
+        if ($tokenless->isEmpty()) {
+            return;
+        }
+
+        $this->warn('Step: Re-registering the Tabby webhook with a signing token...');
+        $this->call('tabby:webhook');
     }
 }

@@ -9,17 +9,14 @@ use Webkul\TabbyPayment\Http\Controllers\PaymentNotificationController;
 class MockWebhookDispatcher
 {
     /**
-     * Call the notification controller directly. Exercises the whole handler
-     * without an HTTP round trip, which is the only mode that works under a
-     * single-worker `php artisan serve`. Routing, middleware and request
-     * headers are not exercised.
+     * Call the notification controller directly, with no HTTP round trip.
+     * Works under a single-worker `php artisan serve`; routing and middleware are skipped.
      */
     public const MODE_INLINE = 'inline';
 
     /**
-     * POST to the registered URL for real. Exercises routing and middleware as
-     * well, and needs a server that can answer a second request while the first
-     * is still open (php-fpm, or `PHP_CLI_SERVER_WORKERS` above 1).
+     * POST to the registered URL for real, exercising routing and middleware.
+     * Needs a server that can answer a second request while the first is open.
      */
     public const MODE_HTTP = 'http';
 
@@ -170,10 +167,7 @@ class MockWebhookDispatcher
 
     /**
      * Record the outcome, and say what Tabby would do about it.
-     *
-     * Anything other than a 200 is retried up to four more times at growing
-     * intervals, so a handler that answers 500 is not a silent failure in
-     * production — it is the same delivery arriving five times.
+     * Anything other than a 200 is retried by Tabby up to four more times.
      */
     protected function report(array $webhook, array $payload, string $event, int $status): void
     {
@@ -197,11 +191,7 @@ class MockWebhookDispatcher
 
     /**
      * The body Tabby POSTs.
-     *
-     * Deliberately narrower than the API's payment object — a notification
-     * carries the reference id and nothing else of the order, so a handler that
-     * reads more than this from a webhook is a handler that breaks in
-     * production.
+     * Deliberately narrower than the payment object: it carries only the reference id of the order.
      */
     protected function payload(array $payment, string $event): array
     {
@@ -229,12 +219,7 @@ class MockWebhookDispatcher
 
     /**
      * The status a notification reports, in Tabby's lower case.
-     *
-     * A notification carries the payment as it stood when the event happened,
-     * not as it stands when it is delivered — so an authorization that reaches
-     * the store late still says `authorized`, even though the payment has since
-     * been captured and closed. For captures and refunds the payment itself is
-     * the answer: a full capture closes it, a partial one leaves it authorized.
+     * It is the status when the event happened, so a late authorization still says `authorized`.
      */
     protected function statusFor(array $payment, string $event): string
     {

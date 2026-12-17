@@ -11,7 +11,6 @@
         <div class="flex items-center gap-x-2.5">
             {!! view_render_event('bagisto.admin.tabbypayment.webhooks.generate.before') !!}
 
-            <!-- Generate Button -->
             <a
                 href="{{ route('admin.tabbypayment.webhooks.generate') }}"
                 class="primary-button"

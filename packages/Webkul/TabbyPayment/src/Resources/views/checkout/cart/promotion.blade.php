@@ -11,7 +11,6 @@
     && $tabbyPublicKey
     && $tabbyMerchantCode
 )
-    <!-- Cart Page Tabby Promo -->
     <v-tabby-promotion :cart="cart"></v-tabby-promotion>
 
     @pushOnce('scripts')
@@ -47,20 +46,12 @@
                 },
 
                 mounted() {
-                    /**
-                     * The parent declares `cart` as an empty array and fills it from an
-                     * async request, so on first mount there is no total yet. The watcher
-                     * above initialises the widget once the real one arrives.
-                     */
                     if (this.totalPrice) {
                         this.initializationTabby();
                     }
                 },
 
                 methods: {
-                    /**
-                     * Render the Tabby promo snippet for the current cart total.
-                     */
                     initializationTabby() {
                         new TabbyPromo({
                             selector: '#tabby',

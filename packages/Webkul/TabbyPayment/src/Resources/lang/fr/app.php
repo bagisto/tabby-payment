@@ -12,6 +12,10 @@ return [
                         'info' => 'Le module de paiement Tabby permet aux clients d\'effectuer des achats et de les régler en plusieurs fois.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Devises acceptées',
+                            'accepted-currencies-info' => 'Ajoutez les codes de devise séparés par des virgules, par exemple USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Taille recommandée : 55 x 45 pixels.',
                             'title' => 'Titre',
                             'description' => 'Description',
                             'public' => 'Clé publique',

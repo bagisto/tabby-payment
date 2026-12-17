@@ -12,6 +12,10 @@ return [
                         'info' => 'Das Tabby-Zahlungsmodul ermöglicht es Kunden, Einkäufe zu tätigen und diese in Raten zu bezahlen.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Akzeptierte Währungen',
+                            'accepted-currencies-info' => 'Fügen Sie Währungscodes durch Kommas getrennt hinzu, z.B. USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Empfohlene Größe: 55 x 45 Pixel.',
                             'title' => 'Titel',
                             'description' => 'Beschreibung',
                             'public' => 'Öffentlicher Schlüssel',

@@ -12,6 +12,10 @@ return [
                         'info' => 'タビー支払いモジュールにより、顧客は商品を購入し、その代金を分割で支払うことができます。',
 
                         'fields' => [
+                            'accepted-currencies' => '受け入れられる通貨',
+                            'accepted-currencies-info' => '通貨コードをカンマ区切りで追加してください。例：USD、INR、...',
+                            'logo' => 'ロゴ',
+                            'logo-information' => '推奨サイズ：55 x 45 ピクセル。',
                             'title' => 'タイトル',
                             'description' => '説明',
                             'public' => '公開キー',

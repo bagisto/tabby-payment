@@ -8,6 +8,7 @@ use Webkul\Customer\Repositories\CustomerRepository;
 use Webkul\Product\Repositories\ProductRepository;
 use Webkul\Sales\Models\Order;
 use Webkul\Sales\Repositories\OrderRepository;
+use Webkul\TabbyPayment\Helpers\Tabby;
 
 class DataPreparationHandler
 {
@@ -17,12 +18,13 @@ class DataPreparationHandler
     public const STATUS_UNKNOWN = 'unknown';
 
     /**
-     * Payment methods Tabby accepts on an order-history entry. The enum has
-     * these two values and nothing else, so every online method reports as a
-     * card payment.
+     * Payment method reported for every online payment, as Tabby's enum has only two values.
      */
     public const METHOD_CARD = 'card';
 
+    /**
+     * Payment method reported for cash on delivery.
+     */
     public const METHOD_COD = 'cod';
 
     /**
@@ -30,6 +32,11 @@ class DataPreparationHandler
      */
     public const CASH_ON_DELIVERY = 'cashondelivery';
 
+    /**
+     * Create a new handler instance.
+     *
+     * @return void
+     */
     public function __construct(
         protected CustomerRepository $customerRepository,
         protected OrderRepository $orderRepository,
@@ -37,7 +44,7 @@ class DataPreparationHandler
     ) {}
 
     /**
-     * Prepare buyer
+     * Prepare buyer.
      *
      * @return array
      */
@@ -89,7 +96,7 @@ class DataPreparationHandler
     }
 
     /**
-     * Prepare cart shipping address
+     * Prepare cart shipping address.
      *
      * @return array
      */
@@ -107,7 +114,7 @@ class DataPreparationHandler
     }
 
     /**
-     * Prepare cart order
+     * Prepare cart order.
      *
      * @return array
      */
@@ -117,7 +124,7 @@ class DataPreparationHandler
 
         $orderInformation['reference_id'] = (string) $cart->id;
 
-        $items = $cart->all_items;
+        $items = $cart->items;
 
         foreach ($items as $key => $item) {
             $itemDetail[$key]['title'] = $item->name;
@@ -126,7 +133,7 @@ class DataPreparationHandler
 
             $itemDetail[$key]['quantity'] = $item->quantity;
 
-            $itemDetail[$key]['unit_price'] = $item->price;
+            $itemDetail[$key]['unit_price'] = app(Tabby::class)->formatAmount($item->price, $cart->cart_currency_code);
 
             $itemDetail[$key]['category'] = $this->productRepository->find($item->product_id)->categories->first()->name ?? 'root';
 
@@ -137,7 +144,7 @@ class DataPreparationHandler
     }
 
     /**
-     * Prepare buyer history since registration
+     * Prepare buyer history since registration.
      *
      * @return array
      */
@@ -163,7 +170,7 @@ class DataPreparationHandler
     }
 
     /**
-     * Prepare buyer order history for tabby
+     * Prepare buyer order history for Tabby, falling back to the billing address when an order has no shipping one.
      *
      * @return array
      */
@@ -177,15 +184,6 @@ class DataPreparationHandler
             return $orderHistory;
         }
 
-        /**
-         * Both relations are read for every order below, so they are loaded
-         * with the orders rather than one query at a time — this runs on the
-         * way to the gateway, in front of the shopper.
-         *
-         * `addresses` covers both of them: `shipping_address` and
-         * `billing_address` are not relations, they filter the loaded
-         * `addresses` collection in memory.
-         */
         $orders = $this->orderRepository
             ->with(['payment', 'addresses'])
             ->where('customer_id', $cart->customer_id)
@@ -196,12 +194,6 @@ class DataPreparationHandler
         $customer = $this->customerRepository->find($cart->customer_id);
 
         foreach ($orders as $order) {
-            /**
-             * Tabby requires an address on every entry, and a virtual or
-             * downloadable order has no shipping address. The billing address
-             * stands in for it: dropping the order instead would throw away the
-             * very history Tabby scores the shopper on, and cost approvals.
-             */
             $address = $order->shipping_address ?? $order->billing_address;
 
             if (! $address) {
@@ -234,10 +226,6 @@ class DataPreparationHandler
                 ],
             ];
 
-            /**
-             * Optional, and only two values are allowed, so an order with no
-             * payment record leaves it out rather than guessing.
-             */
             if ($method = $order->payment?->method) {
                 $orderData['payment_method'] = $method === self::CASH_ON_DELIVERY
                     ? self::METHOD_COD
@@ -252,9 +240,7 @@ class DataPreparationHandler
 
     /**
      * Order statuses Tabby accepts, keyed by Bagisto's own.
-     *
-     * Tabby scores the shopper on this history, so a status is mapped only
-     * where the two genuinely mean the same thing:
+     * A status is mapped only where the two genuinely mean the same thing.
      *
      * @return array
      */

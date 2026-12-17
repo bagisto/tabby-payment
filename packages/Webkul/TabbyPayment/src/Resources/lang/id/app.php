@@ -12,6 +12,10 @@ return [
                         'info' => 'Modul pembayaran Tabby memungkinkan pelanggan melakukan pembelian dan membayarnya secara cicilan.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Mata Uang yang Diterima',
+                            'accepted-currencies-info' => 'Tambahkan kode mata uang yang dipisahkan dengan koma misalnya USD,INR,...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Ukuran yang disarankan: 55 x 45 piksel.',
                             'title' => 'Judul',
                             'description' => 'Deskripsi',
                             'public' => 'Kunci Publik',

@@ -12,6 +12,10 @@ return [
                         'info' => 'Il modulo di pagamento Tabby permette ai clienti di effettuare acquisti e pagarli a rate.',
 
                         'fields' => [
+                            'accepted-currencies' => 'Valute Accettate',
+                            'accepted-currencies-info' => 'Aggiungi codice valuta separato da virgola, ad esempio USD, INR, ...',
+                            'logo' => 'Logo',
+                            'logo-information' => 'Dimensione consigliata: 55 x 45 pixel.',
                             'title' => 'Titolo',
                             'description' => 'Descrizione',
                             'public' => 'Chiave Pubblica',
